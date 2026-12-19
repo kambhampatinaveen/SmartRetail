@@ -1,0 +1,210 @@
+/*
+ * SmartRetail AI — Shared KV Design Tokens
+ * Single source of truth for the Employee POS portal (adoptable by Manager later).
+ */
+
+:root {
+  --kv-bg: #ffffff;
+  --kv-ink: #111111;
+  --kv-cobalt: #2f63ff;
+  --kv-cobalt-hover: #1f4fe0;
+  --kv-muted-1: #5d6270;
+  --kv-muted-2: #6b6f78;
+  --kv-hairline: #d9dbe0;
+  --kv-wash: #eef2ff;
+
+  --kv-font-display: "Anton", Impact, "Arial Narrow", sans-serif;
+  --kv-font-body: "Archivo", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --kv-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.kv-surface {
+  background-color: var(--kv-bg);
+  color: var(--kv-ink);
+  font-family: var(--kv-font-body);
+}
+
+.kv-display {
+  font-family: var(--kv-font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.015em;
+  line-height: 0.95;
+}
+
+.kv-mono {
+  font-family: var(--kv-font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+
+.kv-money {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pill buttons */
+.kv-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  border: 1.3px solid var(--kv-cobalt);
+  background-color: var(--kv-cobalt);
+  color: #ffffff;
+  font-family: var(--kv-font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 0.65rem 1.35rem;
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, opacity 0.25s ease;
+  cursor: pointer;
+}
+
+.kv-btn-primary:hover:not(:disabled) {
+  background-color: var(--kv-cobalt-hover);
+  border-color: var(--kv-cobalt-hover);
+}
+
+.kv-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kv-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  border: 1.3px solid var(--kv-cobalt);
+  background-color: transparent;
+  color: var(--kv-cobalt);
+  font-family: var(--kv-font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 0.65rem 1.35rem;
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, opacity 0.25s ease;
+  cursor: pointer;
+}
+
+.kv-btn-secondary:hover:not(:disabled) {
+  background-color: var(--kv-cobalt);
+  color: #ffffff;
+}
+
+.kv-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kv-btn-pill-active {
+  background-color: var(--kv-cobalt);
+  border-color: var(--kv-cobalt);
+  color: #ffffff;
+}
+
+/* Hairline divider container */
+.kv-hairline-card {
+  background-color: var(--kv-bg);
+  border: 1px solid var(--kv-hairline);
+}
+
+/* Motion: stepped glitch reveal for headings and totals */
+@keyframes kv-glitch-reveal {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    text-shadow: 3px 0 0 var(--kv-cobalt), -2px 0 0 var(--kv-wash);
+    transform: translateX(-2px);
+  }
+  20% {
+    clip-path: inset(0 72% 0 0);
+    text-shadow: 4px 0 0 rgba(47, 99, 255, 0.75), -2px 0 0 rgba(47, 99, 255, 0.25);
+    transform: translateX(2px);
+  }
+  45% {
+    clip-path: inset(0 40% 0 0);
+    text-shadow: -3px 0 0 rgba(47, 99, 255, 0.6);
+    transform: translateX(-1px);
+  }
+  70% {
+    clip-path: inset(0 14% 0 0);
+    text-shadow: 2px 0 0 rgba(47, 99, 255, 0.35);
+    transform: translateX(1px);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    text-shadow: none;
+    transform: translateX(0);
+  }
+}
+
+/* Motion: card / row fade up 12px over 0.7s */
+@keyframes kv-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kv-glitch {
+  animation: kv-glitch-reveal 0.9s steps(14, end) both;
+}
+
+.kv-fade-up {
+  animation: kv-fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kv-glitch,
+  .kv-fade-up {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .kv-btn-primary,
+  .kv-btn-secondary {
+    transition: none !important;
+  }
+}
+
+/* 80mm thermal receipt print styles */
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 4mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #printable-receipt,
+  #printable-receipt * {
+    visibility: visible !important;
+  }
+
+  #printable-receipt {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 72mm !important;
+    max-width: 72mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

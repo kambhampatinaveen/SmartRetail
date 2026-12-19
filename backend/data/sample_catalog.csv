@@ -1,0 +1,17 @@
+barcode,name,brand,category,size,suggested_price,image_url,description,source_note
+2001000000012,Crispy Salted Potato Wafers,SunCrunch,Snacks,52 g,30.00,,Lightly salted wavy potato wafers (sample/test data),sample/test data
+2001000000029,Classic Masala Magic Chips,SunCrunch,Snacks,50 g,20.00,,Spiced potato chips pack (sample/test data),sample/test data
+2001000000036,Cream Choco Sandwich Biscuits,BisketJoy,Snacks,120 g,35.00,,Chocolate cream filled biscuits (sample/test data),sample/test data
+2001000000043,Roasted Salted Peanuts,NutriBite,Snacks,150 g,45.00,,Crunchy oven-roasted peanuts (sample/test data),sample/test data
+2002000000019,Premium Basmati Rice,GrainGold,Groceries,1 kg,120.00,,Long-grain aged basmati rice (sample/test data),sample/test data
+2002000000026,Cold Pressed Sunflower Oil,PureDrop,Groceries,1 L,165.00,,Refined cooking sunflower oil pouch (sample/test data),sample/test data
+2002000000033,Full Cream Toned Milk,FreshValley,Groceries,500 ml,32.00,,Pasteurized dairy milk pack (sample/test data),sample/test data
+2002000000040,Assam Leaf Tea Pouch,MorningMist,Groceries,250 g,110.00,,Strong aroma Assam black tea (sample/test data),sample/test data
+9780000000019,Everyday Python Handbook,CodePress,Books,320 pages,450.00,,Fictional programming handbook (sample/test data),sample/test data
+9780000000026,Ruled A4 Spiral Notebook,NoteCraft,Books,200 pages,95.00,,Single-line ruled student notebook (sample/test data),sample/test data
+9780000000033,Stories from the Coast,HarborBooks,Books,180 pages,250.00,,Fictional short story anthology (sample/test data),sample/test data
+9780000000040,Sketching Made Simple,ArtLeaf,Books,128 pages,299.00,,Beginner pencil sketching guide (sample/test data),sample/test data
+2004000000013,Cotton Crew Neck T-Shirt,SoftWeave,Clothes,Size M,399.00,,Breathable everyday cotton tee (sample/test data),sample/test data
+2004000000020,Ankle Length Cotton Socks,StrideWear,Clothes,Pack of 3,199.00,,Stretch cotton ankle socks (sample/test data),sample/test data
+2004000000037,Handloom Cotton Handkerchiefs,LoomPure,Clothes,Pack of 6,149.00,,Soft woven white handkerchiefs (sample/test data),sample/test data
+2004000000044,Classic Linen Polo Shirt,SoftWeave,Clothes,Size L,699.00,,Lightweight linen-blend polo shirt (sample/test data),sample/test data

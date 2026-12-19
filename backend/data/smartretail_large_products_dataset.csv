@@ -1,0 +1,202 @@
+product_id,barcode_value,barcode_type,product_name,category,product_type,brand,unit_or_pack,purchase_price_inr,selling_price_inr,stock_quantity,reorder_level,expiry_date,supplier_name,is_active
+SR000001,SR000001,INTERNAL_CODE128,Amul Taaza Toned Milk - 500 ml,Dairy,Milk,Amul,500 ml,22,27,18,5,,Amul,True
+SR000002,SR000002,INTERNAL_CODE128,Amul Taaza Toned Milk - 1 L,Dairy,Milk,Amul,1 L,45,54,74,15,,Amul,True
+SR000003,SR000003,INTERNAL_CODE128,Heritage Toned Milk - 500 ml,Dairy,Milk,Heritage,500 ml,21,28,38,8,,Heritage,True
+SR000004,SR000004,INTERNAL_CODE128,Heritage Toned Milk - 1 L,Dairy,Milk,Heritage,1 L,46,56,151,30,,Heritage,True
+SR000005,SR000005,INTERNAL_CODE128,Amul Gold Full Cream Milk - 500 ml,Dairy,Milk,Amul,500 ml,25,34,120,24,,Amul,True
+SR000006,SR000006,INTERNAL_CODE128,Amul Gold Full Cream Milk - 1 L,Dairy,Milk,Amul,1 L,49,68,35,7,,Amul,True
+SR000007,SR000007,INTERNAL_CODE128,Amul Masti Dahi - 200 g,Dairy,Curd,Amul,200 g,19,25,141,28,,Amul,True
+SR000008,SR000008,INTERNAL_CODE128,Amul Masti Dahi - 400 g,Dairy,Curd,Amul,400 g,33,40,155,31,,Amul,True
+SR000009,SR000009,INTERNAL_CODE128,Amul Masti Dahi - 1 kg,Dairy,Curd,Amul,1 kg,71,95,178,36,,Amul,True
+SR000010,SR000010,INTERNAL_CODE128,Heritage Curd - 500 g,Dairy,Curd,Heritage,500 g,40,48,119,24,,Heritage,True
+SR000011,SR000011,INTERNAL_CODE128,Heritage Curd - 1 kg,Dairy,Curd,Heritage,1 kg,68,90,162,32,,Heritage,True
+SR000012,SR000012,INTERNAL_CODE128,Amul Butter - 100 g,Dairy,Butter,Amul,100 g,46,60,13,5,,Amul,True
+SR000013,SR000013,INTERNAL_CODE128,Amul Butter - 500 g,Dairy,Butter,Amul,500 g,231,275,52,10,,Amul,True
+SR000014,SR000014,INTERNAL_CODE128,Amul Cheese Slices - 200 g,Dairy,Cheese,Amul,200 g,121,145,99,20,,Amul,True
+SR000015,SR000015,INTERNAL_CODE128,Amul Cheese Slices - 400 g,Dairy,Cheese,Amul,400 g,210,275,67,13,,Amul,True
+SR000016,SR000016,INTERNAL_CODE128,Heritage Paneer - 200 g,Dairy,Paneer,Heritage,200 g,83,95,98,20,,Heritage,True
+SR000017,SR000017,INTERNAL_CODE128,Heritage Paneer - 500 g,Dairy,Paneer,Heritage,500 g,162,220,109,22,,Heritage,True
+SR000018,SR000018,INTERNAL_CODE128,Amul Masti Buttermilk - 200 ml,Dairy,Buttermilk,Amul,200 ml,11,15,100,20,,Amul,True
+SR000019,SR000019,INTERNAL_CODE128,Amul Masti Buttermilk - 1 L,Dairy,Buttermilk,Amul,1 L,45,55,23,5,,Amul,True
+SR000020,SR000020,INTERNAL_CODE128,Amul Pure Ghee - 200 ml,Dairy,Ghee,Amul,200 ml,134,160,149,30,,Amul,True
+SR000021,SR000021,INTERNAL_CODE128,Amul Pure Ghee - 500 ml,Dairy,Ghee,Amul,500 ml,244,330,108,22,,Amul,True
+SR000022,SR000022,INTERNAL_CODE128,Amul Pure Ghee - 1 L,Dairy,Ghee,Amul,1 L,469,640,87,17,,Amul,True
+SR000023,SR000023,INTERNAL_CODE128,Epigamia Greek Yogurt - 90 g,Dairy,Yogurt,Epigamia,90 g,38,45,170,34,,Epigamia,True
+SR000024,SR000024,INTERNAL_CODE128,Epigamia Greek Yogurt - 400 g,Dairy,Yogurt,Epigamia,400 g,155,180,104,21,,Epigamia,True
+SR000025,SR000025,INTERNAL_CODE128,Amul Vanilla Ice Cream - 500 ml,Dairy,Ice Cream,Amul,500 ml,102,125,29,6,,Amul,True
+SR000026,SR000026,INTERNAL_CODE128,Amul Vanilla Ice Cream - 1 L,Dairy,Ice Cream,Amul,1 L,160,220,70,14,,Amul,True
+SR000027,SR000027,INTERNAL_CODE128,Sona Masoori Rice - 1 kg,Groceries,Rice,Local Supplier,1 kg,63,75,32,6,,Local Supplier,True
+SR000028,SR000028,INTERNAL_CODE128,Sona Masoori Rice - 5 kg,Groceries,Rice,Local Supplier,5 kg,283,330,37,7,,Local Supplier,True
+SR000029,SR000029,INTERNAL_CODE128,Sona Masoori Rice - 10 kg,Groceries,Rice,Local Supplier,10 kg,508,650,128,26,,Local Supplier,True
+SR000030,SR000030,INTERNAL_CODE128,India Gate Basmati Rice - 1 kg,Groceries,Rice,India Gate,1 kg,119,145,105,21,,India Gate,True
+SR000031,SR000031,INTERNAL_CODE128,India Gate Basmati Rice - 5 kg,Groceries,Rice,India Gate,5 kg,507,680,102,20,,India Gate,True
+SR000032,SR000032,INTERNAL_CODE128,Aashirvaad Atta - 1 kg,Groceries,Wheat Flour,ITC,1 kg,49,65,80,16,,ITC,True
+SR000033,SR000033,INTERNAL_CODE128,Aashirvaad Atta - 5 kg,Groceries,Wheat Flour,ITC,5 kg,237,285,177,35,,ITC,True
+SR000034,SR000034,INTERNAL_CODE128,Aashirvaad Atta - 10 kg,Groceries,Wheat Flour,ITC,10 kg,402,550,174,35,,ITC,True
+SR000035,SR000035,INTERNAL_CODE128,Toor Dal - 500 g,Groceries,Dal,Local Supplier,500 g,64,85,74,15,,Local Supplier,True
+SR000036,SR000036,INTERNAL_CODE128,Toor Dal - 1 kg,Groceries,Dal,Local Supplier,1 kg,123,165,109,22,,Local Supplier,True
+SR000037,SR000037,INTERNAL_CODE128,Moong Dal - 500 g,Groceries,Dal,Local Supplier,500 g,57,75,175,35,,Local Supplier,True
+SR000038,SR000038,INTERNAL_CODE128,Moong Dal - 1 kg,Groceries,Dal,Local Supplier,1 kg,120,145,68,14,,Local Supplier,True
+SR000039,SR000039,INTERNAL_CODE128,Chana Dal - 500 g,Groceries,Dal,Local Supplier,500 g,41,50,26,5,,Local Supplier,True
+SR000040,SR000040,INTERNAL_CODE128,Chana Dal - 1 kg,Groceries,Dal,Local Supplier,1 kg,72,95,20,5,,Local Supplier,True
+SR000041,SR000041,INTERNAL_CODE128,Sugar - 1 kg,Groceries,Sugar,Local Supplier,1 kg,41,48,114,23,,Local Supplier,True
+SR000042,SR000042,INTERNAL_CODE128,Sugar - 5 kg,Groceries,Sugar,Local Supplier,5 kg,179,235,66,13,,Local Supplier,True
+SR000043,SR000043,INTERNAL_CODE128,Tata Salt - 1 kg,Groceries,Salt,Tata,1 kg,24,28,157,31,,Tata,True
+SR000044,SR000044,INTERNAL_CODE128,Fortune Sunflower Oil - 1 L,Groceries,Cooking Oil,Fortune,1 L,133,155,92,18,,Fortune,True
+SR000045,SR000045,INTERNAL_CODE128,Fortune Sunflower Oil - 5 L,Groceries,Cooking Oil,Fortune,5 L,554,735,139,28,,Fortune,True
+SR000046,SR000046,INTERNAL_CODE128,Fortune Groundnut Oil - 1 L,Groceries,Cooking Oil,Fortune,1 L,149,190,176,35,,Fortune,True
+SR000047,SR000047,INTERNAL_CODE128,Fortune Groundnut Oil - 5 L,Groceries,Cooking Oil,Fortune,5 L,714,900,79,16,,Fortune,True
+SR000048,SR000048,INTERNAL_CODE128,Tata Tea Gold - 100 g,Groceries,Tea,Tata,100 g,48,65,155,31,,Tata,True
+SR000049,SR000049,INTERNAL_CODE128,Tata Tea Gold - 250 g,Groceries,Tea,Tata,250 g,117,145,161,32,,Tata,True
+SR000050,SR000050,INTERNAL_CODE128,Tata Tea Gold - 500 g,Groceries,Tea,Tata,500 g,221,280,161,32,,Tata,True
+SR000051,SR000051,INTERNAL_CODE128,Bru Instant Coffee - 50 g,Groceries,Coffee,HUL,50 g,90,115,68,14,,HUL,True
+SR000052,SR000052,INTERNAL_CODE128,Bru Instant Coffee - 100 g,Groceries,Coffee,HUL,100 g,185,210,47,9,,HUL,True
+SR000053,SR000053,INTERNAL_CODE128,Everest Turmeric Powder - 50 g,Groceries,Spices,Everest,50 g,18,22,35,7,,Everest,True
+SR000054,SR000054,INTERNAL_CODE128,Everest Turmeric Powder - 100 g,Groceries,Spices,Everest,100 g,32,38,40,8,,Everest,True
+SR000055,SR000055,INTERNAL_CODE128,Everest Chilli Powder - 100 g,Groceries,Spices,Everest,100 g,36,48,52,10,,Everest,True
+SR000056,SR000056,INTERNAL_CODE128,Everest Chilli Powder - 200 g,Groceries,Spices,Everest,200 g,76,90,120,24,,Everest,True
+SR000057,SR000057,INTERNAL_CODE128,MDH Garam Masala - 50 g,Groceries,Spices,MDH,50 g,45,55,110,22,,MDH,True
+SR000058,SR000058,INTERNAL_CODE128,MDH Garam Masala - 100 g,Groceries,Spices,MDH,100 g,78,100,131,26,,MDH,True
+SR000059,SR000059,INTERNAL_CODE128,Bombay Rava - 500 g,Groceries,Rava,Local Supplier,500 g,28,35,153,31,,Local Supplier,True
+SR000060,SR000060,INTERNAL_CODE128,Bombay Rava - 1 kg,Groceries,Rava,Local Supplier,1 kg,56,65,14,5,,Local Supplier,True
+SR000061,SR000061,INTERNAL_CODE128,Thick Poha - 500 g,Groceries,Poha,Local Supplier,500 g,31,38,41,8,,Local Supplier,True
+SR000062,SR000062,INTERNAL_CODE128,Thick Poha - 1 kg,Groceries,Poha,Local Supplier,1 kg,56,68,149,30,,Local Supplier,True
+SR000063,SR000063,INTERNAL_CODE128,Besan - 500 g,Groceries,Besan,Local Supplier,500 g,49,58,176,35,,Local Supplier,True
+SR000064,SR000064,INTERNAL_CODE128,Besan - 1 kg,Groceries,Besan,Local Supplier,1 kg,85,110,87,17,,Local Supplier,True
+SR000065,SR000065,INTERNAL_CODE128,Del Monte Pasta - 250 g,Groceries,Pasta,Del Monte,250 g,43,55,128,26,,Del Monte,True
+SR000066,SR000066,INTERNAL_CODE128,Del Monte Pasta - 500 g,Groceries,Pasta,Del Monte,500 g,72,100,79,16,,Del Monte,True
+SR000067,SR000067,INTERNAL_CODE128,MTR Vermicelli - vermicelli,Groceries,Vermicelli,MTR,vermicelli,31,35,57,11,,MTR,True
+SR000068,SR000068,INTERNAL_CODE128,MTR Vermicelli - 450 g,Groceries,Vermicelli,MTR,450 g,52,65,39,8,,MTR,True
+SR000069,SR000069,INTERNAL_CODE128,Parle-G - 100 g,Snacks,Biscuits,Parle,100 g,9,10,88,18,,Parle,True
+SR000070,SR000070,INTERNAL_CODE128,Parle-G - 250 g,Snacks,Biscuits,Parle,250 g,26,30,141,28,,Parle,True
+SR000071,SR000071,INTERNAL_CODE128,Parle-G - 500 g,Snacks,Biscuits,Parle,500 g,45,55,51,10,,Parle,True
+SR000072,SR000072,INTERNAL_CODE128,Britannia Good Day - 100 g,Snacks,Biscuits,Britannia,100 g,16,20,53,11,,Britannia,True
+SR000073,SR000073,INTERNAL_CODE128,Britannia Good Day - 200 g,Snacks,Biscuits,Britannia,200 g,32,40,147,29,,Britannia,True
+SR000074,SR000074,INTERNAL_CODE128,Oreo - 120 g,Snacks,Biscuits,Mondelez,120 g,30,35,165,33,,Mondelez,True
+SR000075,SR000075,INTERNAL_CODE128,Oreo - 300 g,Snacks,Biscuits,Mondelez,300 g,62,80,16,5,,Mondelez,True
+SR000076,SR000076,INTERNAL_CODE128,Lay's Classic Salted - 50 g,Snacks,Chips,PepsiCo,50 g,15,20,104,21,,PepsiCo,True
+SR000077,SR000077,INTERNAL_CODE128,Lay's Classic Salted - 90 g,Snacks,Chips,PepsiCo,90 g,34,40,90,18,,PepsiCo,True
+SR000078,SR000078,INTERNAL_CODE128,Kurkure Masala Munch - 75 g,Snacks,Chips,PepsiCo,75 g,15,20,73,15,,PepsiCo,True
+SR000079,SR000079,INTERNAL_CODE128,Kurkure Masala Munch - 115 g,Snacks,Chips,PepsiCo,115 g,26,30,32,6,,PepsiCo,True
+SR000080,SR000080,INTERNAL_CODE128,Maggi 2-Minute Noodles - 70 g,Snacks,Noodles,Nestle,70 g,10,14,136,27,,Nestle,True
+SR000081,SR000081,INTERNAL_CODE128,Maggi 2-Minute Noodles - 280 g,Snacks,Noodles,Nestle,280 g,47,55,148,30,,Nestle,True
+SR000082,SR000082,INTERNAL_CODE128,Maggi 2-Minute Noodles - 560 g,Snacks,Noodles,Nestle,560 g,88,105,44,9,,Nestle,True
+SR000083,SR000083,INTERNAL_CODE128,Cadbury Dairy Milk - 24 g,Snacks,Chocolate,Mondelez,24 g,17,20,152,30,,Mondelez,True
+SR000084,SR000084,INTERNAL_CODE128,Cadbury Dairy Milk - 50 g,Snacks,Chocolate,Mondelez,50 g,30,40,147,29,,Mondelez,True
+SR000085,SR000085,INTERNAL_CODE128,Cadbury Dairy Milk - 100 g,Snacks,Chocolate,Mondelez,100 g,69,80,120,24,,Mondelez,True
+SR000086,SR000086,INTERNAL_CODE128,Haldiram Aloo Bhujia - 150 g,Snacks,Namkeen,Haldiram,150 g,44,50,150,30,,Haldiram,True
+SR000087,SR000087,INTERNAL_CODE128,Haldiram Aloo Bhujia - 400 g,Snacks,Namkeen,Haldiram,400 g,101,120,63,13,,Haldiram,True
+SR000088,SR000088,INTERNAL_CODE128,Britannia Toast - 300 g,Snacks,Rusk,Britannia,300 g,46,55,114,23,,Britannia,True
+SR000089,SR000089,INTERNAL_CODE128,Britannia Toast - 600 g,Snacks,Rusk,Britannia,600 g,92,105,178,36,,Britannia,True
+SR000090,SR000090,INTERNAL_CODE128,Sunfeast Dark Fantasy - 300 g,Snacks,Cookies,ITC,300 g,86,110,144,29,,ITC,True
+SR000091,SR000091,INTERNAL_CODE128,Act II Classic Salted - 30 g,Snacks,Popcorn,Act II,30 g,8,10,75,15,,Act II,True
+SR000092,SR000092,INTERNAL_CODE128,Act II Classic Salted - 60 g,Snacks,Popcorn,Act II,60 g,15,20,98,20,,Act II,True
+SR000093,SR000093,INTERNAL_CODE128,Britannia Fruit Cake - cake,Snacks,Cake,Britannia,cake,14,20,153,31,,Britannia,True
+SR000094,SR000094,INTERNAL_CODE128,Britannia Fruit Cake - 200 g,Snacks,Cake,Britannia,200 g,34,45,68,14,,Britannia,True
+SR000095,SR000095,INTERNAL_CODE128,Bisleri Water - 500 ml,Beverages,Water,Bisleri,500 ml,7,10,173,35,,Bisleri,True
+SR000096,SR000096,INTERNAL_CODE128,Bisleri Water - 1 L,Beverages,Water,Bisleri,1 L,15,20,29,6,,Bisleri,True
+SR000097,SR000097,INTERNAL_CODE128,Bisleri Water - 2 L,Beverages,Water,Bisleri,2 L,26,30,96,19,,Bisleri,True
+SR000098,SR000098,INTERNAL_CODE128,Kinley Water - 500 ml,Beverages,Water,Coca-Cola,500 ml,7,10,72,14,,Coca-Cola,True
+SR000099,SR000099,INTERNAL_CODE128,Kinley Water - 1 L,Beverages,Water,Coca-Cola,1 L,15,20,136,27,,Coca-Cola,True
+SR000100,SR000100,INTERNAL_CODE128,Coca-Cola - 300 ml,Beverages,Soft Drink,Coca-Cola,300 ml,15,20,45,9,,Coca-Cola,True
+SR000101,SR000101,INTERNAL_CODE128,Coca-Cola - 750 ml,Beverages,Soft Drink,Coca-Cola,750 ml,33,40,158,32,,Coca-Cola,True
+SR000102,SR000102,INTERNAL_CODE128,Coca-Cola - 2 L,Beverages,Soft Drink,Coca-Cola,2 L,77,95,74,15,,Coca-Cola,True
+SR000103,SR000103,INTERNAL_CODE128,Sprite - 300 ml,Beverages,Soft Drink,Coca-Cola,300 ml,17,20,116,23,,Coca-Cola,True
+SR000104,SR000104,INTERNAL_CODE128,Sprite - 750 ml,Beverages,Soft Drink,Coca-Cola,750 ml,30,40,36,7,,Coca-Cola,True
+SR000105,SR000105,INTERNAL_CODE128,Sprite - 2 L,Beverages,Soft Drink,Coca-Cola,2 L,78,95,102,20,,Coca-Cola,True
+SR000106,SR000106,INTERNAL_CODE128,Real Mango Juice - 200 ml,Beverages,Juice,Dabur,200 ml,20,25,131,26,,Dabur,True
+SR000107,SR000107,INTERNAL_CODE128,Real Mango Juice - 1 L,Beverages,Juice,Dabur,1 L,103,120,25,5,,Dabur,True
+SR000108,SR000108,INTERNAL_CODE128,Tropicana Mixed Fruit - 200 ml,Beverages,Juice,PepsiCo,200 ml,21,25,177,35,,PepsiCo,True
+SR000109,SR000109,INTERNAL_CODE128,Tropicana Mixed Fruit - 1 L,Beverages,Juice,PepsiCo,1 L,85,115,115,23,,PepsiCo,True
+SR000110,SR000110,INTERNAL_CODE128,Sting Energy - 250 ml,Beverages,Energy Drink,PepsiCo,250 ml,17,20,39,8,,PepsiCo,True
+SR000111,SR000111,INTERNAL_CODE128,Kinley Soda - 750 ml,Beverages,Soda,Coca-Cola,750 ml,15,20,60,12,,Coca-Cola,True
+SR000112,SR000112,INTERNAL_CODE128,Cold Coffee - 200 ml,Beverages,Coffee,Local Supplier,200 ml,28,35,47,9,,Local Supplier,True
+SR000113,SR000113,INTERNAL_CODE128,Lifebuoy Soap - 100 g,Personal Care,Soap,HUL,100 g,28,35,83,17,,HUL,True
+SR000114,SR000114,INTERNAL_CODE128,Lifebuoy Soap - 4 x 100 g,Personal Care,Soap,HUL,4 x 100 g,103,130,31,6,,HUL,True
+SR000115,SR000115,INTERNAL_CODE128,Dove Beauty Bar - 100 g,Personal Care,Soap,HUL,100 g,51,65,152,30,,HUL,True
+SR000116,SR000116,INTERNAL_CODE128,Dove Beauty Bar - 3 x 100 g,Personal Care,Soap,HUL,3 x 100 g,136,185,178,36,,HUL,True
+SR000117,SR000117,INTERNAL_CODE128,Clinic Plus Shampoo - sachet,Personal Care,Shampoo,HUL,sachet,2,2,15,5,,HUL,True
+SR000118,SR000118,INTERNAL_CODE128,Clinic Plus Shampoo - 175 ml,Personal Care,Shampoo,HUL,175 ml,96,110,72,14,,HUL,True
+SR000119,SR000119,INTERNAL_CODE128,Clinic Plus Shampoo - 340 ml,Personal Care,Shampoo,HUL,340 ml,153,205,136,27,,HUL,True
+SR000120,SR000120,INTERNAL_CODE128,Head & Shoulders Shampoo - 180 ml,Personal Care,Shampoo,P&G,180 ml,151,190,114,23,,P&G,True
+SR000121,SR000121,INTERNAL_CODE128,Head & Shoulders Shampoo - 340 ml,Personal Care,Shampoo,P&G,340 ml,285,330,54,11,,P&G,True
+SR000122,SR000122,INTERNAL_CODE128,Colgate Strong Teeth - 100 g,Personal Care,Toothpaste,Colgate,100 g,55,70,111,22,,Colgate,True
+SR000123,SR000123,INTERNAL_CODE128,Colgate Strong Teeth - 150 g,Personal Care,Toothpaste,Colgate,150 g,80,105,128,26,,Colgate,True
+SR000124,SR000124,INTERNAL_CODE128,Colgate Strong Teeth - 300 g,Personal Care,Toothpaste,Colgate,300 g,145,190,154,31,,Colgate,True
+SR000125,SR000125,INTERNAL_CODE128,Oral-B Toothbrush - 1 pc,Personal Care,Toothbrush,P&G,1 pc,45,55,136,27,,P&G,True
+SR000126,SR000126,INTERNAL_CODE128,Oral-B Toothbrush - 2 pc,Personal Care,Toothbrush,P&G,2 pc,74,100,87,17,,P&G,True
+SR000127,SR000127,INTERNAL_CODE128,Parachute Coconut Oil - 100 ml,Personal Care,Hair Oil,Marico,100 ml,38,50,26,5,,Marico,True
+SR000128,SR000128,INTERNAL_CODE128,Parachute Coconut Oil - 200 ml,Personal Care,Hair Oil,Marico,200 ml,77,95,150,30,,Marico,True
+SR000129,SR000129,INTERNAL_CODE128,Parachute Coconut Oil - 500 ml,Personal Care,Hair Oil,Marico,500 ml,153,210,92,18,,Marico,True
+SR000130,SR000130,INTERNAL_CODE128,Dettol Hand Sanitizer - 200 ml,Personal Care,Sanitizer,Reckitt,200 ml,62,85,161,32,,Reckitt,True
+SR000131,SR000131,INTERNAL_CODE128,Himalaya Neem Face Wash - 100 ml,Personal Care,Face Wash,Himalaya,100 ml,119,150,147,29,,Himalaya,True
+SR000132,SR000132,INTERNAL_CODE128,Himalaya Neem Face Wash - 200 ml,Personal Care,Face Wash,Himalaya,200 ml,194,260,142,28,,Himalaya,True
+SR000133,SR000133,INTERNAL_CODE128,Nivea Deodorant - 150 ml,Personal Care,Deodorant,Nivea,150 ml,161,220,59,12,,Nivea,True
+SR000134,SR000134,INTERNAL_CODE128,Nivea Soft Cream - 50 ml,Personal Care,Skin Cream,Nivea,50 ml,69,95,29,6,,Nivea,True
+SR000135,SR000135,INTERNAL_CODE128,Nivea Soft Cream - 100 ml,Personal Care,Skin Cream,Nivea,100 ml,145,175,72,14,,Nivea,True
+SR000136,SR000136,INTERNAL_CODE128,Gillette Shaving Foam - 196 g,Personal Care,Shaving,P&G,196 g,192,245,157,31,,P&G,True
+SR000137,SR000137,INTERNAL_CODE128,Surf Excel Easy Wash - 500 g,Household,Detergent,HUL,500 g,61,80,164,33,,HUL,True
+SR000138,SR000138,INTERNAL_CODE128,Surf Excel Easy Wash - 1 kg,Household,Detergent,HUL,1 kg,105,145,32,6,,HUL,True
+SR000139,SR000139,INTERNAL_CODE128,Surf Excel Easy Wash - 2 kg,Household,Detergent,HUL,2 kg,216,275,161,32,,HUL,True
+SR000140,SR000140,INTERNAL_CODE128,Ariel Matic - 1 kg,Household,Detergent,P&G,1 kg,199,245,92,18,,P&G,True
+SR000141,SR000141,INTERNAL_CODE128,Ariel Matic - 2 kg,Household,Detergent,P&G,2 kg,409,470,64,13,,P&G,True
+SR000142,SR000142,INTERNAL_CODE128,Vim Dishwash Bar - 200 g,Household,Dishwash,HUL,200 g,17,20,92,18,,HUL,True
+SR000143,SR000143,INTERNAL_CODE128,Vim Dishwash Bar - 300 g,Household,Dishwash,HUL,300 g,23,30,113,23,,HUL,True
+SR000144,SR000144,INTERNAL_CODE128,Vim Liquid - 250 ml,Household,Dishwash,HUL,250 ml,41,55,177,35,,HUL,True
+SR000145,SR000145,INTERNAL_CODE128,Vim Liquid - 500 ml,Household,Dishwash,HUL,500 ml,77,100,92,18,,HUL,True
+SR000146,SR000146,INTERNAL_CODE128,Lizol Disinfectant - 500 ml,Household,Floor Cleaner,Reckitt,500 ml,91,105,30,6,,Reckitt,True
+SR000147,SR000147,INTERNAL_CODE128,Lizol Disinfectant - 1 L,Household,Floor Cleaner,Reckitt,1 L,137,190,171,34,,Reckitt,True
+SR000148,SR000148,INTERNAL_CODE128,Harpic Power Plus - 500 ml,Household,Toilet Cleaner,Reckitt,500 ml,92,105,37,7,,Reckitt,True
+SR000149,SR000149,INTERNAL_CODE128,Harpic Power Plus - 1 L,Household,Toilet Cleaner,Reckitt,1 L,139,190,66,13,,Reckitt,True
+SR000150,SR000150,INTERNAL_CODE128,Facial Tissues - 100 pulls,Household,Tissue,Local Supplier,100 pulls,60,75,45,9,,Local Supplier,True
+SR000151,SR000151,INTERNAL_CODE128,Facial Tissues - 200 pulls,Household,Tissue,Local Supplier,200 pulls,113,130,29,6,,Local Supplier,True
+SR000152,SR000152,INTERNAL_CODE128,Garbage Bags - 30 pcs,Household,Garbage Bags,Local Supplier,30 pcs,69,80,106,21,,Local Supplier,True
+SR000153,SR000153,INTERNAL_CODE128,Garbage Bags - 60 pcs,Household,Garbage Bags,Local Supplier,60 pcs,111,145,124,25,,Local Supplier,True
+SR000154,SR000154,INTERNAL_CODE128,Odonil Room Spray - 220 ml,Household,Air Freshener,Dabur,220 ml,107,125,89,18,,Dabur,True
+SR000155,SR000155,INTERNAL_CODE128,Goodknight Liquid - 45 ml,Household,Insect Repellent,Godrej,45 ml,70,85,179,36,,Godrej,True
+SR000156,SR000156,INTERNAL_CODE128,Eveready AA Batteries - 2 pcs,Household,Battery,Eveready,2 pcs,28,35,153,31,,Eveready,True
+SR000157,SR000157,INTERNAL_CODE128,Eveready AA Batteries - 4 pcs,Household,Battery,Eveready,4 pcs,50,65,38,8,,Eveready,True
+SR000158,SR000158,INTERNAL_CODE128,Aluminium Foil - 9 m,Household,Foil,Local Supplier,9 m,65,75,46,9,,Local Supplier,True
+SR000159,SR000159,INTERNAL_CODE128,Aluminium Foil - 18 m,Household,Foil,Local Supplier,18 m,103,135,39,8,,Local Supplier,True
+SR000160,SR000160,INTERNAL_CODE128,Apple - 1 kg,Fruits & Vegetables,Fruit,Fresh Produce,1 kg,151,180,51,10,,Fresh Produce,True
+SR000161,SR000161,INTERNAL_CODE128,Banana - 1 dozen,Fruits & Vegetables,Fruit,Fresh Produce,1 dozen,46,60,166,33,,Fresh Produce,True
+SR000162,SR000162,INTERNAL_CODE128,Orange - 1 kg,Fruits & Vegetables,Fruit,Fresh Produce,1 kg,68,90,99,20,,Fresh Produce,True
+SR000163,SR000163,INTERNAL_CODE128,Mango - 1 kg,Fruits & Vegetables,Fruit,Fresh Produce,1 kg,90,120,174,35,,Fresh Produce,True
+SR000164,SR000164,INTERNAL_CODE128,Grapes - 500 g,Fruits & Vegetables,Fruit,Fresh Produce,500 g,47,55,141,28,,Fresh Produce,True
+SR000165,SR000165,INTERNAL_CODE128,Grapes - 1 kg,Fruits & Vegetables,Fruit,Fresh Produce,1 kg,80,100,25,5,,Fresh Produce,True
+SR000166,SR000166,INTERNAL_CODE128,Papaya - 1 kg,Fruits & Vegetables,Fruit,Fresh Produce,1 kg,37,50,120,24,,Fresh Produce,True
+SR000167,SR000167,INTERNAL_CODE128,Potato - 1 kg,Fruits & Vegetables,Vegetable,Fresh Produce,1 kg,30,35,23,5,,Fresh Produce,True
+SR000168,SR000168,INTERNAL_CODE128,Potato - 5 kg,Fruits & Vegetables,Vegetable,Fresh Produce,5 kg,115,160,45,9,,Fresh Produce,True
+SR000169,SR000169,INTERNAL_CODE128,Onion - 1 kg,Fruits & Vegetables,Vegetable,Fresh Produce,1 kg,33,40,79,16,,Fresh Produce,True
+SR000170,SR000170,INTERNAL_CODE128,Onion - 5 kg,Fruits & Vegetables,Vegetable,Fresh Produce,5 kg,138,185,125,25,,Fresh Produce,True
+SR000171,SR000171,INTERNAL_CODE128,Tomato - 1 kg,Fruits & Vegetables,Vegetable,Fresh Produce,1 kg,36,45,121,24,,Fresh Produce,True
+SR000172,SR000172,INTERNAL_CODE128,Carrot - 1 kg,Fruits & Vegetables,Vegetable,Fresh Produce,1 kg,49,60,40,8,,Fresh Produce,True
+SR000173,SR000173,INTERNAL_CODE128,Green Chilli - 250 g,Fruits & Vegetables,Vegetable,Fresh Produce,250 g,15,20,50,10,,Fresh Produce,True
+SR000174,SR000174,INTERNAL_CODE128,Cucumber - 1 kg,Fruits & Vegetables,Vegetable,Fresh Produce,1 kg,36,45,106,21,,Fresh Produce,True
+SR000175,SR000175,INTERNAL_CODE128,Spinach - 1 bunch,Fruits & Vegetables,Vegetable,Fresh Produce,1 bunch,20,25,49,10,,Fresh Produce,True
+SR000176,SR000176,INTERNAL_CODE128,Cauliflower - 1 pc,Fruits & Vegetables,Vegetable,Fresh Produce,1 pc,32,40,22,5,,Fresh Produce,True
+SR000177,SR000177,INTERNAL_CODE128,Cabbage - 1 pc,Fruits & Vegetables,Vegetable,Fresh Produce,1 pc,27,35,22,5,,Fresh Produce,True
+SR000178,SR000178,INTERNAL_CODE128,Brinjal - 1 kg,Fruits & Vegetables,Vegetable,Fresh Produce,1 kg,43,50,65,13,,Fresh Produce,True
+SR000179,SR000179,INTERNAL_CODE128,Modern White Bread - 400 g,Bakery,Bread,Modern,400 g,33,40,38,8,,Modern,True
+SR000180,SR000180,INTERNAL_CODE128,Britannia Whole Wheat Bread - 400 g,Bakery,Bread,Britannia,400 g,39,50,155,31,,Britannia,True
+SR000181,SR000181,INTERNAL_CODE128,Sweet Bun - 2 pcs,Bakery,Bun,Local Bakery,2 pcs,26,30,116,23,,Local Bakery,True
+SR000182,SR000182,INTERNAL_CODE128,Chocolate Cake Slice - 1 pc,Bakery,Cake,Local Bakery,1 pc,39,45,51,10,,Local Bakery,True
+SR000183,SR000183,INTERNAL_CODE128,Pav Bread - 6 pcs,Bakery,Pav,Local Bakery,6 pcs,30,35,72,14,,Local Bakery,True
+SR000184,SR000184,INTERNAL_CODE128,Milk Rusk - 200 g,Bakery,Rusk,Local Bakery,200 g,39,45,57,11,,Local Bakery,True
+SR000185,SR000185,INTERNAL_CODE128,Pampers Diapers - Small 10 pcs,Baby Care,Diapers,P&G,Small 10 pcs,103,120,18,5,,P&G,True
+SR000186,SR000186,INTERNAL_CODE128,Pampers Diapers - Medium 10 pcs,Baby Care,Diapers,P&G,Medium 10 pcs,101,135,97,19,,P&G,True
+SR000187,SR000187,INTERNAL_CODE128,Pampers Diapers - Large 10 pcs,Baby Care,Diapers,P&G,Large 10 pcs,127,150,117,23,,P&G,True
+SR000188,SR000188,INTERNAL_CODE128,Himalaya Baby Wipes - 72 pcs,Baby Care,Wipes,Himalaya,72 pcs,153,180,75,15,,Himalaya,True
+SR000189,SR000189,INTERNAL_CODE128,Johnson's Baby Soap - 100 g,Baby Care,Baby Soap,Johnson's,100 g,50,65,39,8,,Johnson's,True
+SR000190,SR000190,INTERNAL_CODE128,Johnson's Baby Lotion - 200 ml,Baby Care,Baby Lotion,Johnson's,200 ml,148,190,21,5,,Johnson's,True
+SR000191,SR000191,INTERNAL_CODE128,Himalaya Baby Powder - 100 g,Baby Care,Baby Powder,Himalaya,100 g,81,95,68,14,,Himalaya,True
+SR000192,SR000192,INTERNAL_CODE128,Classmate Notebook - 172 pages,Stationery,Notebook,ITC,172 pages,38,50,129,26,,ITC,True
+SR000193,SR000193,INTERNAL_CODE128,Classmate Notebook - 300 pages,Stationery,Notebook,ITC,300 pages,66,85,70,14,,ITC,True
+SR000194,SR000194,INTERNAL_CODE128,Reynolds Ball Pen - 1 pc,Stationery,Pen,Reynolds,1 pc,8,10,180,36,,Reynolds,True
+SR000195,SR000195,INTERNAL_CODE128,Reynolds Ball Pen - 5 pcs,Stationery,Pen,Reynolds,5 pcs,34,45,96,19,,Reynolds,True
+SR000196,SR000196,INTERNAL_CODE128,Apsara Pencil - 10 pcs,Stationery,Pencil,Apsara,10 pcs,38,50,29,6,,Apsara,True
+SR000197,SR000197,INTERNAL_CODE128,Nataraj Eraser - 1 pc,Stationery,Eraser,Nataraj,1 pc,4,5,83,17,,Nataraj,True
+SR000198,SR000198,INTERNAL_CODE128,Nataraj Eraser - 5 pcs,Stationery,Eraser,Nataraj,5 pcs,16,20,142,28,,Nataraj,True
+SR000199,SR000199,INTERNAL_CODE128,Camlin Permanent Marker - 1 pc,Stationery,Marker,Camlin,1 pc,20,25,149,30,,Camlin,True
+SR000200,SR000200,INTERNAL_CODE128,Fevicol MR - 50 g,Stationery,Glue,Pidilite,50 g,23,30,19,5,,Pidilite,True
+SR000201,SR000201,INTERNAL_CODE128,Fevicol MR - 100 g,Stationery,Glue,Pidilite,100 g,41,55,78,16,,Pidilite,True

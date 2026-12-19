@@ -1,0 +1,11 @@
+{
+  "Dairy": "Groceries",
+  "Groceries": "Groceries",
+  "Beverages": "Groceries",
+  "Fruits & Vegetables": "Groceries",
+  "Snacks": "Snacks",
+  "Bakery": "Snacks",
+  "Stationery": "Books",
+  "Books": "Books",
+  "Clothes": "Clothes"
+}
