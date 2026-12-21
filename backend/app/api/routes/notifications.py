@@ -61,9 +61,16 @@ def get_unread_count(
 
 @router.get("", response_model=NotificationListResponse)
 def list_notifications(
-    filter_by: Literal["all", "unread", "low_stock", "out_of_stock", "past_product"] = Query(
-        default="all", alias="filter"
-    ),
+    filter_by: Literal[
+        "all",
+        "unread",
+        "low_stock",
+        "out_of_stock",
+        "past_product",
+        "weekly_report",
+        "festival_alert",
+        "stock_plan_due",
+    ] = Query(default="all", alias="filter"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     _: User = Depends(require_roles(UserRole.MANAGER)),
@@ -80,6 +87,12 @@ def list_notifications(
         filters.append(Alert.alert_type == AlertType.OUT_OF_STOCK)
     elif filter_by == "past_product":
         filters.append(Alert.alert_type == AlertType.PAST_PRODUCT)
+    elif filter_by == "weekly_report":
+        filters.append(Alert.alert_type == AlertType.WEEKLY_REPORT)
+    elif filter_by == "festival_alert":
+        filters.append(Alert.alert_type == AlertType.FESTIVAL_ALERT)
+    elif filter_by == "stock_plan_due":
+        filters.append(Alert.alert_type == AlertType.STOCK_PLAN_DUE)
 
     total = int(db.scalar(select(func.count(Alert.id)).where(*filters)) or 0)
     total_pages = max(1, math.ceil(total / page_size)) if total > 0 else 1

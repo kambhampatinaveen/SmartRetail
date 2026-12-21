@@ -22,6 +22,25 @@ def _normalize_optional_barcode(value: object) -> Optional[str]:
     return norm or None
 
 
+class ProductImageInput(BaseModel):
+    """Image entry submitted when creating or updating a product (max 3 per product)."""
+
+    image_url: str = Field(..., min_length=1, max_length=1000)
+    image_path: Optional[str] = Field(default=None, max_length=500)
+    position: Optional[int] = Field(default=None, ge=0, le=2)
+
+
+class ProductImageResponse(BaseModel):
+    """Stored product image record returned to staff."""
+
+    id: int
+    product_id: int
+    image_url: str
+    image_path: Optional[str] = None
+    position: int
+    created_at: datetime
+
+
 class ProductCreate(BaseModel):
     """Payload to create a product with Decimal prices, initial stock, and required min_stock."""
 
@@ -33,7 +52,8 @@ class ProductCreate(BaseModel):
     description: Optional[str] = Field(default=None, max_length=2000)
     price: Decimal = Field(..., ge=Decimal("0"), max_digits=12, decimal_places=2)
     purchase_price: Decimal = Field(..., ge=Decimal("0"), max_digits=12, decimal_places=2)
-    image_url: Optional[str] = Field(default=None, max_length=500)
+    image_url: Optional[str] = Field(default=None, max_length=1000)
+    images: Optional[List[ProductImageInput]] = None
     unit: str = Field(default="unit", min_length=1, max_length=32)
     min_stock: int = Field(..., ge=0)
     initial_stock: int = Field(default=0, ge=0)
@@ -55,6 +75,13 @@ class ProductCreate(BaseModel):
     _strip_name = field_validator("name")(_strip_required)
     _strip_barcode = field_validator("barcode", mode="before")(_normalize_optional_barcode)
 
+    @field_validator("images")
+    @classmethod
+    def check_max_images(cls, value: Optional[List[ProductImageInput]]) -> Optional[List[ProductImageInput]]:
+        if value is not None and len(value) > 3:
+            raise ValueError("A maximum of 3 images are allowed per product.")
+        return value
+
 
 class ProductUpdate(BaseModel):
     """Partial update payload for a product (stock is changed from Inventory)."""
@@ -68,7 +95,8 @@ class ProductUpdate(BaseModel):
     purchase_price: Optional[Decimal] = Field(
         default=None, ge=Decimal("0"), max_digits=12, decimal_places=2
     )
-    image_url: Optional[str] = Field(default=None, max_length=500)
+    image_url: Optional[str] = Field(default=None, max_length=1000)
+    images: Optional[List[ProductImageInput]] = None
     unit: Optional[str] = Field(default=None, min_length=1, max_length=32)
     min_stock: Optional[int] = Field(default=None, ge=0)
     is_active: Optional[bool] = None
@@ -77,6 +105,13 @@ class ProductUpdate(BaseModel):
         lambda v: _strip_required(v) if isinstance(v, str) else v
     )
     _strip_barcode = field_validator("barcode", mode="before")(_normalize_optional_barcode)
+
+    @field_validator("images")
+    @classmethod
+    def check_max_images(cls, value: Optional[List[ProductImageInput]]) -> Optional[List[ProductImageInput]]:
+        if value is not None and len(value) > 3:
+            raise ValueError("A maximum of 3 images are allowed per product.")
+        return value
 
 
 class ProductTableItem(BaseModel):
@@ -108,6 +143,7 @@ class ProductResponse(BaseModel):
     margin_amount: Decimal
     margin_percent: Decimal
     image_url: Optional[str] = None
+    images: List[ProductImageResponse] = Field(default_factory=list)
     unit: str
     min_stock: int
     available_quantity: int
@@ -140,6 +176,13 @@ class ImageUploadResponse(BaseModel):
     """Response returned after uploading a product image."""
 
     image_url: str
+    image_path: Optional[str] = None
+
+
+class MultiImageUploadResponse(BaseModel):
+    """Response returned after batch-uploading up to 3 product images."""
+
+    images: List[ImageUploadResponse]
 
 
 class BarcodeLinkRequest(BaseModel):

@@ -25,6 +25,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   login: (payload: LoginPayload) => Promise<User>;
   registerCustomer: (payload: CustomerRegisterPayload) => Promise<User>;
+  applyTokenSession: (data: TokenResponse) => User;
   changePassword: (payload: ChangePasswordPayload) => Promise<User>;
   refreshUser: () => Promise<void>;
   logout: () => void;
@@ -149,6 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(user && token),
       login,
       registerCustomer,
+      applyTokenSession,
       changePassword,
       refreshUser: fetchMe,
       logout,
@@ -159,6 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login,
       registerCustomer,
+      applyTokenSession,
       changePassword,
       fetchMe,
       logout,

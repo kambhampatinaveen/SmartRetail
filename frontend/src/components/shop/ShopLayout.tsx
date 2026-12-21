@@ -17,9 +17,11 @@ export function ShopLayout() {
   const { itemCount, openDrawer } = useCart();
   const navigate = useNavigate();
 
+  const isStaff = isAuthenticated && user && (user.role === "manager" || user.role === "employee");
+  const isCustomer = isAuthenticated && user?.role === "customer";
   const [store, setStore] = useState<PublicShopDetail | null>(null);
   const [search, setSearch] = useState("");
-  const { isLive } = useLiveEvents("public");
+  const { isLive } = useLiveEvents(isCustomer ? "customer" : "public");
 
   useEffect(() => {
     fetchStoreInfo()
@@ -27,8 +29,6 @@ export function ShopLayout() {
       .catch(() => setStore(null));
   }, []);
 
-  const isStaff = isAuthenticated && user && (user.role === "manager" || user.role === "employee");
-  const isCustomer = isAuthenticated && user?.role === "customer";
   const storeName = store?.name || "Sai SmartRetail";
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
@@ -77,6 +77,19 @@ export function ShopLayout() {
                     }
                   >
                     Orders
+                  </NavLink>
+                  <NavLink
+                    to="/shop/insights"
+                    className={({ isActive }) =>
+                      cn(
+                        "kv-mono px-3 py-1.5 text-[11px] rounded-full transition-colors",
+                        isActive
+                          ? "bg-[var(--kv-wash)] text-[var(--kv-cobalt)]"
+                          : "text-[var(--kv-muted-1)] hover:text-[var(--kv-ink)]"
+                      )
+                    }
+                  >
+                    My Insights
                   </NavLink>
                   <NavLink
                     to="/shop/account"

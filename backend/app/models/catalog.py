@@ -122,6 +122,9 @@ class Product(TimestampMixin, Base):
     created_by_user_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
     )
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean, index=True, nullable=False, default=False, server_default="false"
+    )
 
     # Relationships
     category: Mapped[Category] = relationship(back_populates="products")
@@ -145,6 +148,32 @@ class Product(TimestampMixin, Base):
     barcodes: Mapped[List[ProductBarcode]] = relationship(
         back_populates="product", cascade="all, delete-orphan"
     )
+    images: Mapped[List[ProductImage]] = relationship(
+        back_populates="product",
+        cascade="all, delete-orphan",
+        order_by="ProductImage.position.asc(), ProductImage.id.asc()",
+    )
+
+
+class ProductImage(Base):
+    """Up to 3 Supabase-hosted images per product (position 0 is the main image)."""
+
+    __tablename__ = "product_images"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey("products.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    image_url: Mapped[str] = mapped_column(String(1000), nullable=False)
+    image_path: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    position: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    product: Mapped[Product] = relationship(back_populates="images")
 
 
 class CatalogProduct(TimestampMixin, Base):

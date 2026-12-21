@@ -1,6 +1,18 @@
 """Export all ORM models so Alembic and SQLAlchemy register every table."""
 
-from app.models.analytics import AIReport, Alert, AuditLog, Forecast
+from app.models.analytics import (
+    AIRecommendation,
+    AIReport,
+    AgentRun,
+    AgentSetting,
+    Alert,
+    AuditLog,
+    EmailDeliveryLog,
+    EmployeeNotification,
+    Festival,
+    Forecast,
+    ProductFestivalTag,
+)
 from app.models.catalog import (
     BarcodeLookupCache,
     CatalogBarcode,
@@ -8,6 +20,7 @@ from app.models.catalog import (
     Category,
     Product,
     ProductBarcode,
+    ProductImage,
 )
 from app.models.ecommerce import (
     Address,
@@ -17,16 +30,22 @@ from app.models.ecommerce import (
     OrderItem,
     OrderStatusHistory,
     Payment,
+    ReturnRequest,
+    ReturnRequestItem,
+    StockNotification,
 )
 from app.models.inventory import Inventory, InventoryBatch, StockMovement
 from app.models.procurement import PurchaseOrder, PurchaseOrderItem, Supplier
 from app.models.sales import Sale, SaleItem
 from app.models.shop import Shop
-from app.models.user import User
+from app.models.user import OAuthPendingFlow, User
 
 __all__ = [
+    "AIRecommendation",
     "AIReport",
     "Address",
+    "AgentRun",
+    "AgentSetting",
     "Alert",
     "AuditLog",
     "BarcodeLookupCache",
@@ -35,21 +54,30 @@ __all__ = [
     "CatalogBarcode",
     "CatalogProduct",
     "Category",
+    "EmailDeliveryLog",
+    "EmployeeNotification",
+    "Festival",
     "Forecast",
     "Inventory",
     "InventoryBatch",
+    "OAuthPendingFlow",
     "Order",
     "OrderItem",
     "OrderStatusHistory",
     "Payment",
     "Product",
     "ProductBarcode",
+    "ProductFestivalTag",
+    "ProductImage",
     "PurchaseOrder",
     "PurchaseOrderItem",
+    "ReturnRequest",
+    "ReturnRequestItem",
     "Sale",
     "SaleItem",
     "Shop",
     "StockMovement",
+    "StockNotification",
     "Supplier",
     "User",
 ]

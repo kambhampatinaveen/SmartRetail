@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Mail,
   Power,
   RefreshCw,
   Search,
@@ -28,6 +29,7 @@ import { extractApiError, extractFieldErrors } from "@/lib/api";
 import {
   createEmployee,
   fetchEmployees,
+  resendEmployeeInvite,
   resetEmployeePassword,
   setEmployeeStatus,
 } from "@/lib/managerApi";
@@ -66,6 +68,8 @@ export function EmployeesPage() {
     email: string;
     password: string;
     title: string;
+    emailStatus?: string | null;
+    emailMessage?: string | null;
   } | null>(null);
 
   // Reset password dialog
@@ -120,13 +124,22 @@ export function EmployeesPage() {
         phone: phone.trim(),
         password: tempPassword,
       });
-      toast.success("Employee account created.");
+      if (created.invite_email_status === "queued") {
+        toast.success(`Employee created. Invite email queued for ${created.email}.`);
+      } else {
+        toast.warning(
+          created.invite_email_message ||
+            "Employee created, but the invite email could not be sent. Share credentials manually."
+        );
+      }
       setAddOpen(false);
       setHandover({
         title: "Employee Credentials (Shown Once)",
         name: created.name,
         email: created.email,
         password: tempPassword,
+        emailStatus: created.invite_email_status,
+        emailMessage: created.invite_email_message,
       });
       await loadEmployees();
     } catch (err) {
@@ -164,6 +177,41 @@ export function EmployeesPage() {
       await loadEmployees();
     } catch (err) {
       toast.error(extractApiError(err, "Could not reset password."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResendInvite = async (emp: User) => {
+    if (
+      !window.confirm(
+        `Resend invite to ${emp.email}? This creates a NEW temporary password and forces ${emp.name} to change it on next login.`
+      )
+    ) {
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await resendEmployeeInvite(emp.id);
+      if (res.invite_email_status === "queued") {
+        toast.success(`New invite email queued for ${res.email}.`);
+      } else {
+        toast.warning(
+          res.invite_email_message ||
+            "Temporary password regenerated, but invite email could not be sent."
+        );
+      }
+      setHandover({
+        title: "Resent Invite Credentials (Shown Once)",
+        name: res.name,
+        email: res.email,
+        password: res.temporary_password,
+        emailStatus: res.invite_email_status,
+        emailMessage: res.invite_email_message,
+      });
+      await loadEmployees();
+    } catch (err) {
+      toast.error(extractApiError(err, "Could not resend invite."));
     } finally {
       setSaving(false);
     }
@@ -241,6 +289,15 @@ export function EmployeesPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={saving || !emp.is_active}
+                            onClick={() => void handleResendInvite(emp)}
+                          >
+                            <Mail className="h-3.5 w-3.5" />
+                            Resend invite
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"
@@ -423,9 +480,22 @@ export function EmployeesPage() {
             </DialogDescription>
           </DialogHeader>
           {handover && (
-            <div className="rounded-lg border bg-muted p-4 space-y-2 text-sm font-mono">
-              <p>Email: {handover.email}</p>
-              <p>Temp Password: {handover.password}</p>
+            <div className="space-y-3">
+              {handover.emailMessage && (
+                <div
+                  className={`rounded-lg border px-3 py-2 text-xs ${
+                    handover.emailStatus === "queued"
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                      : "border-amber-300 bg-amber-50 text-amber-900"
+                  }`}
+                >
+                  {handover.emailMessage}
+                </div>
+              )}
+              <div className="rounded-lg border bg-muted p-4 space-y-2 text-sm font-mono">
+                <p>Email: {handover.email}</p>
+                <p>Temp Password: {handover.password}</p>
+              </div>
             </div>
           )}
           <DialogFooter>

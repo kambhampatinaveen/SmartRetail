@@ -35,10 +35,26 @@ class PublicProductResponse(BaseModel):
     stock_status: StockStatus
 
 
-class PublicProductDetailResponse(PublicProductResponse):
-    """Product detail payload with related products from the same category."""
+class PublicProductImageResponse(BaseModel):
+    """Safe public image metadata (no internal storage paths)."""
 
+    id: int
+    image_url: str
+    position: int
+
+
+class PublicProductDetailResponse(PublicProductResponse):
+    """Product detail payload with all images and related products."""
+
+    images: List[PublicProductImageResponse] = []
     related_products: List[PublicProductResponse] = []
+    notify_requested: bool = False
+
+
+class StockNotifyResponse(BaseModel):
+    product_id: int
+    notify_requested: bool
+    message: str
 
 
 class PublicProductListResponse(BaseModel):
@@ -176,11 +192,28 @@ class OrderDetailResponse(OrderSummaryResponse):
     delivery_fee: Decimal
     shipping_address: Optional[str] = None
     notes: Optional[str] = None
+    cancel_reason: Optional[str] = None
+    cancelled_at: Optional[datetime] = None
+    delivered_at: Optional[datetime] = None
     razorpay_order_id: Optional[str] = None
     payment_expires_at: Optional[datetime] = None
     can_cancel: bool = False
+    can_return: bool = False
+    return_window_ends_at: Optional[datetime] = None
     items: List[OrderItemResponse]
     status_history: List[OrderStatusHistoryResponse]
+
+
+class OrderCancelRequest(BaseModel):
+    reason: str = Field(..., min_length=3, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def strip_reason(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 3:
+            raise ValueError("Please provide a cancellation reason (at least 3 characters).")
+        return cleaned
 
 
 class OrderListResponse(BaseModel):

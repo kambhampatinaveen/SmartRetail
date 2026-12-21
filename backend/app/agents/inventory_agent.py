@@ -137,7 +137,7 @@ def check_product(
             .options(joinedload(Product.inventory))
             .where(Product.id == product_id)
         )
-        if product is None or product.status != ProductStatus.ACTIVE:
+        if product is None or product.status != ProductStatus.ACTIVE or product.is_demo:
             result["action"] = "skipped"
             return result
 
@@ -330,7 +330,9 @@ def run_scheduled_check(
     }
     try:
         active_ids = session.scalars(
-            select(Product.id).where(Product.status == ProductStatus.ACTIVE).order_by(Product.id.asc())
+            select(Product.id)
+            .where(Product.status == ProductStatus.ACTIVE, Product.is_demo.is_(False))
+            .order_by(Product.id.asc())
         ).all()
 
         for pid in active_ids:

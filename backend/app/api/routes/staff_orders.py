@@ -2,7 +2,7 @@ import math
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -25,13 +25,22 @@ from app.schemas.shop import (
     OrderListResponse,
     StaffOrderStatusUpdateRequest,
 )
+from app.services.email_service import bg_send_order_ready_email
+from app.services.event_bus import schedule_event
+from app.services.sales_query import count_unpacked_online_orders
 
 router = APIRouter(prefix="/staff/orders", tags=["staff-orders"])
 
-# Explicit order lifecycle state machine.
+# Explicit order lifecycle state machine (PACKING = "Preparing").
 ALLOWED_TRANSITIONS: dict[OrderStatus, set[OrderStatus]] = {
     OrderStatus.PENDING: {OrderStatus.CANCELLED},
-    OrderStatus.CONFIRMED: {OrderStatus.PACKED, OrderStatus.CANCELLED},
+    OrderStatus.CONFIRMED: {OrderStatus.PACKING, OrderStatus.PACKED, OrderStatus.CANCELLED},
+    OrderStatus.PACKING: {
+        OrderStatus.PACKED,
+        OrderStatus.READY_FOR_PICKUP,
+        OrderStatus.OUT_FOR_DELIVERY,
+        OrderStatus.CANCELLED,
+    },
     OrderStatus.PACKED: {OrderStatus.OUT_FOR_DELIVERY, OrderStatus.READY_FOR_PICKUP},
     OrderStatus.OUT_FOR_DELIVERY: {OrderStatus.COMPLETED},
     OrderStatus.READY_FOR_PICKUP: {OrderStatus.COMPLETED},
@@ -82,6 +91,16 @@ def list_staff_orders(
     )
 
 
+@router.get("/unpacked-count")
+def get_unpacked_orders_count(
+    _: User = Depends(require_roles(UserRole.EMPLOYEE, UserRole.MANAGER)),
+    shop_id: int = Depends(get_current_shop_id),
+    db: Session = Depends(get_db),
+) -> dict[str, int]:
+    """Return count of confirmed online orders awaiting packing (for nav badge)."""
+    return {"unpacked_count": count_unpacked_online_orders(db, shop_id)}
+
+
 @router.get("/{order_id}", response_model=OrderDetailResponse)
 def get_staff_order(
     order_id: int,
@@ -101,6 +120,7 @@ def update_order_status(
     order_id: int,
     payload: StaffOrderStatusUpdateRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     staff: User = Depends(require_roles(UserRole.EMPLOYEE, UserRole.MANAGER)),
     shop_id: int = Depends(get_current_shop_id),
     db: Session = Depends(get_db),
@@ -123,7 +143,7 @@ def update_order_status(
             detail=f"Invalid transition from '{current.value}' to '{target.value}'.",
         )
 
-    # Match fulfillment type when leaving PACKED.
+    # Match fulfillment type when leaving PACKED or PACKING -> ready state.
     if current == OrderStatus.PACKED:
         if order.fulfillment_type == "pickup" and target != OrderStatus.READY_FOR_PICKUP:
             raise HTTPException(
@@ -134,6 +154,17 @@ def update_order_status(
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Delivery orders must move from 'packed' to 'out_for_delivery'.",
+            )
+    elif current == OrderStatus.PACKING:
+        if order.fulfillment_type == "pickup" and target == OrderStatus.OUT_FOR_DELIVERY:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Pickup orders must be marked 'ready_for_pickup'.",
+            )
+        if order.fulfillment_type == "delivery" and target == OrderStatus.READY_FOR_PICKUP:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Delivery orders should be marked 'packed' (ready for delivery) or 'out_for_delivery'.",
             )
 
     payment = db.scalar(select(Payment).where(Payment.order_id == order.id).with_for_update())
@@ -174,6 +205,12 @@ def update_order_status(
 
     old_status = order.status.value
     order.status = target
+    if target in {OrderStatus.DELIVERED, OrderStatus.COMPLETED} and order.delivered_at is None:
+        order.delivered_at = datetime.now(timezone.utc)
+    if target == OrderStatus.CANCELLED and order.cancelled_at is None:
+        order.cancelled_at = datetime.now(timezone.utc)
+        if payload.notes:
+            order.cancel_reason = payload.notes.strip()
     db.add(
         OrderStatusHistory(
             order_id=order.id,
@@ -193,6 +230,17 @@ def update_order_status(
         new_values={"status": target.value, "notes": payload.notes},
         request=request,
     )
+    schedule_event(
+        db,
+        "order_status_changed",
+        shop_id=shop_id,
+        entity_id=order.id,
+        extra={"order_number": order.order_number, "status": target.value},
+        customer_id=order.customer_id,
+    )
 
     db.commit()
+    # Email customer ONCE when order is marked Ready (for pickup or delivery).
+    if target in {OrderStatus.READY_FOR_PICKUP, OrderStatus.PACKED}:
+        background_tasks.add_task(bg_send_order_ready_email, order.id)
     return to_order_detail(load_order_full(db, order.id))

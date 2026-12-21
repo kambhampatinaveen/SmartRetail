@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request, status
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, joinedload
 
@@ -21,6 +21,7 @@ from app.core.razorpay_client import (
     verify_webhook_signature,
 )
 from app.db.session import get_db
+from app.models.analytics import EmployeeNotification
 from app.models.catalog import Product
 from app.models.ecommerce import (
     Address,
@@ -42,10 +43,16 @@ from app.models.enums import (
 )
 from app.models.inventory import Inventory, StockMovement
 from app.models.user import User
+from app.services.email_service import (
+    bg_send_back_in_stock_emails,
+    bg_send_order_cancelled_emails,
+    bg_send_order_placed_emails,
+)
 from app.services.event_bus import schedule_event
 from app.schemas.shop import (
     CleanupResponse,
     CreateRazorpayPaymentResponse,
+    OrderCancelRequest,
     OrderCheckoutRequest,
     OrderDetailResponse,
     OrderItemResponse,
@@ -129,18 +136,46 @@ def to_order_summary(order: Order) -> OrderSummaryResponse:
     )
 
 
+def _resolve_delivered_at(order: Order) -> Optional[datetime]:
+    if order.delivered_at is not None:
+        return order.delivered_at
+    if order.status in {OrderStatus.DELIVERED, OrderStatus.COMPLETED}:
+        for h in reversed(order.status_history or []):
+            if h.status in {OrderStatus.DELIVERED, OrderStatus.COMPLETED}:
+                return h.created_at
+    return None
+
+
 def to_order_detail(order: Order) -> OrderDetailResponse:
     summary = to_order_summary(order)
-    can_cancel = order.status in {OrderStatus.PENDING, OrderStatus.CONFIRMED}
+    # Customers can cancel only BEFORE "Ready for Delivery" (pending, confirmed, or packing/Preparing).
+    can_cancel = order.status in {
+        OrderStatus.PENDING,
+        OrderStatus.CONFIRMED,
+        OrderStatus.PACKING,
+    }
+    delivered_at = _resolve_delivered_at(order)
+    return_window_ends_at: Optional[datetime] = None
+    can_return = False
+    if order.status in {OrderStatus.DELIVERED, OrderStatus.COMPLETED} and delivered_at is not None:
+        d_utc = delivered_at if delivered_at.tzinfo else delivered_at.replace(tzinfo=timezone.utc)
+        return_window_ends_at = d_utc + timedelta(hours=48)
+        can_return = datetime.now(timezone.utc) <= return_window_ends_at
+
     return OrderDetailResponse(
         **summary.model_dump(),
         subtotal=_q(order.subtotal),
         delivery_fee=_q(order.shipping_fee),
         shipping_address=order.shipping_address,
         notes=order.notes,
+        cancel_reason=order.cancel_reason,
+        cancelled_at=order.cancelled_at,
+        delivered_at=delivered_at,
         razorpay_order_id=order.razorpay_order_id,
         payment_expires_at=order.payment_expires_at,
         can_cancel=can_cancel,
+        can_return=can_return,
+        return_window_ends_at=return_window_ends_at,
         items=[
             OrderItemResponse(
                 id=item.id,
@@ -292,6 +327,36 @@ def restore_deducted_order_stock(
         schedule_event(db, "inventory_changed", shop_id=order.shop_id, entity_id=pid)
 
 
+def create_employee_order_notifications(
+    db: Session,
+    order: Order,
+    customer_name: str,
+    item_count: int,
+) -> int:
+    """Create one in-app notification row per active employee for a newly placed order."""
+    emp_ids = db.scalars(
+        select(User.id).where(
+            User.shop_id == order.shop_id,
+            User.role == UserRole.EMPLOYEE,
+            User.is_active.is_(True),
+        )
+    ).all()
+    if not emp_ids:
+        return 0
+    for eid in emp_ids:
+        db.add(
+            EmployeeNotification(
+                shop_id=order.shop_id,
+                user_id=eid,
+                order_id=order.id,
+                title=f"New order #{order.order_number}",
+                message=f"{customer_name} · {item_count} item(s) · ₹{float(_q(order.total_amount)):,.2f}",
+                is_read=False,
+            )
+        )
+    return len(emp_ids)
+
+
 def _confirm_online_payment(
     db: Session,
     order: Order,
@@ -329,6 +394,27 @@ def _confirm_online_payment(
                 changed_by_id=actor_id,
                 notes=f"Payment confirmed ({razorpay_payment_id})",
             )
+        )
+        schedule_event(
+            db,
+            "order_status_changed",
+            shop_id=order.shop_id,
+            entity_id=order.id,
+            extra={"order_number": order.order_number, "status": OrderStatus.CONFIRMED.value},
+        )
+        loaded_for_notif = load_order_full(db, order.id)
+        create_employee_order_notifications(
+            db,
+            order,
+            loaded_for_notif.customer.full_name if loaded_for_notif.customer else "Customer",
+            sum(i.quantity for i in loaded_for_notif.items),
+        )
+        schedule_event(
+            db,
+            "order_created",
+            shop_id=order.shop_id,
+            entity_id=order.id,
+            extra={"order_number": order.order_number, "status": OrderStatus.CONFIRMED.value},
         )
 
     log_audit(
@@ -411,6 +497,7 @@ def cancel_expired_pending_orders(
 def checkout_order(
     payload: OrderCheckoutRequest,
     request: Request,
+    background_tasks: BackgroundTasks = None,  # type: ignore[assignment]
     customer: User = Depends(require_roles(UserRole.CUSTOMER)),
     db: Session = Depends(get_db),
 ) -> OrderDetailResponse:
@@ -498,7 +585,9 @@ def checkout_order(
             max(0, inv.available_quantity - inv.reserved_quantity) if inv else 0
         )
         requested = qty_by_product[product_id]
-        if sellable < requested:
+        if sellable <= 0:
+            shortages.append(f"{product.name} (Product unavailable)")
+        elif sellable < requested:
             shortages.append(
                 f"{product.name} (requested {requested}, available {sellable})"
             )
@@ -632,9 +721,24 @@ def checkout_order(
     for product_id in sorted_product_ids:
         check_product(product_id, db=db)
         schedule_event(db, "inventory_changed", shop_id=shop_id, entity_id=product_id)
-    schedule_event(db, "order_created", shop_id=shop_id, entity_id=order.id)
+    if is_cod:
+        create_employee_order_notifications(
+            db,
+            order,
+            customer.full_name,
+            sum(q for _, q, _, _ in order_lines),
+        )
+    schedule_event(
+        db,
+        "order_created",
+        shop_id=shop_id,
+        entity_id=order.id,
+        extra={"order_number": order_number, "status": initial_status.value},
+    )
 
     db.commit()
+    if is_cod and background_tasks is not None:
+        background_tasks.add_task(bg_send_order_placed_emails, order.id)
     return to_order_detail(load_order_full(db, order.id))
 
 
@@ -705,6 +809,7 @@ def create_online_payment(
 def verify_online_payment(
     order_id: int,
     payload: VerifyRazorpayPaymentRequest,
+    background_tasks: BackgroundTasks = None,  # type: ignore[assignment]
     customer: User = Depends(require_roles(UserRole.CUSTOMER)),
     db: Session = Depends(get_db),
 ) -> OrderDetailResponse:
@@ -757,12 +862,15 @@ def verify_online_payment(
         source="verify_endpoint",
     )
     db.commit()
+    if background_tasks is not None:
+        background_tasks.add_task(bg_send_order_placed_emails, order.id)
     return to_order_detail(load_order_full(db, order.id))
 
 
 @router.post("/razorpay-webhook")
 async def razorpay_webhook(
     request: Request,
+    background_tasks: BackgroundTasks,
     x_razorpay_signature: Optional[str] = Header(default=None, alias="X-Razorpay-Signature"),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
@@ -818,6 +926,7 @@ async def razorpay_webhook(
             source="webhook",
         )
         db.commit()
+        background_tasks.add_task(bg_send_order_placed_emails, order.id)
     elif event_name == "payment.failed" and order.status == OrderStatus.PENDING:
         payment.status = PaymentStatus.FAILED
         order.status = OrderStatus.CANCELLED
@@ -917,11 +1026,13 @@ def get_customer_order(
 @router.post("/{order_id}/cancel", response_model=OrderDetailResponse)
 def cancel_customer_order(
     order_id: int,
+    payload: OrderCancelRequest,
     request: Request,
+    background_tasks: BackgroundTasks = None,  # type: ignore[assignment]
     customer: User = Depends(require_roles(UserRole.CUSTOMER)),
     db: Session = Depends(get_db),
 ) -> OrderDetailResponse:
-    """Allow a customer to cancel their own order only before it is PACKED."""
+    """Allow a customer to cancel their own order ONLY before Ready for Delivery (pending/confirmed/packing)."""
     order = db.scalar(
         select(Order).where(Order.id == order_id).with_for_update(of=Order)
     )
@@ -932,11 +1043,26 @@ def cancel_customer_order(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You cannot cancel another customer's order.",
         )
-    if order.status not in {OrderStatus.PENDING, OrderStatus.CONFIRMED}:
+    if order.status not in {OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PACKING}:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Orders in status '{order.status.value}' can no longer be cancelled.",
         )
+
+    reason = payload.reason.strip()
+    if len(reason) < 3:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide a cancellation reason.",
+        )
+
+    # Snapshot sellable quantities before restoring so we can trigger Notify Me if 0 -> >0.
+    order_items = db.scalars(select(OrderItem).where(OrderItem.order_id == order.id)).all()
+    pids = sorted({i.product_id for i in order_items})
+    old_sellable_map: dict[int, int] = {}
+    if pids:
+        for inv in db.scalars(select(Inventory).where(Inventory.product_id.in_(pids))).all():
+            old_sellable_map[inv.product_id] = max(0, inv.available_quantity - inv.reserved_quantity)
 
     payment = db.scalar(select(Payment).where(Payment.order_id == order.id).with_for_update())
     was_paid_online = (
@@ -950,7 +1076,7 @@ def cancel_customer_order(
             db,
             order,
             actor_id=customer.id,
-            note=f"Customer cancelled paid order {order.order_number}",
+            note=f"Customer cancelled paid order {order.order_number}: {reason}",
         )
         order.refund_required = True
     else:
@@ -958,19 +1084,48 @@ def cancel_customer_order(
             db,
             order,
             actor_id=customer.id,
-            note=f"Customer cancelled order {order.order_number}",
+            note=f"Customer cancelled order {order.order_number}: {reason}",
         )
 
+    restocked_pids: list[int] = []
+    if pids:
+        for inv in db.scalars(select(Inventory).where(Inventory.product_id.in_(pids))).all():
+            new_sell = max(0, inv.available_quantity - inv.reserved_quantity)
+            if old_sellable_map.get(inv.product_id, 0) <= 0 and new_sell > 0:
+                restocked_pids.append(inv.product_id)
+
+    now = datetime.now(timezone.utc)
     order.status = OrderStatus.CANCELLED
+    order.cancel_reason = reason
+    order.cancelled_at = now
     order.payment_expires_at = None
     db.add(
         OrderStatusHistory(
             order_id=order.id,
             status=OrderStatus.CANCELLED,
             changed_by_id=customer.id,
-            notes="Cancelled by customer" + (" (refund flagged)" if was_paid_online else ""),
+            notes=f"Cancelled by customer: {reason}" + (" (refund flagged)" if was_paid_online else ""),
         )
     )
+    # Notify every active employee in-app
+    emp_ids = db.scalars(
+        select(User.id).where(
+            User.shop_id == order.shop_id,
+            User.role == UserRole.EMPLOYEE,
+            User.is_active.is_(True),
+        )
+    ).all()
+    for eid in emp_ids:
+        db.add(
+            EmployeeNotification(
+                shop_id=order.shop_id,
+                user_id=eid,
+                order_id=order.id,
+                title=f"Order #{order.order_number} cancelled",
+                message=f"{customer.full_name} cancelled · Reason: {reason}",
+                is_read=False,
+            )
+        )
     log_audit(
         db,
         actor_id=customer.id,
@@ -979,10 +1134,23 @@ def cancel_customer_order(
         entity_id=order.id,
         new_values={
             "order_number": order.order_number,
+            "reason": reason,
             "refund_required": order.refund_required,
         },
         request=request,
     )
+    schedule_event(
+        db,
+        "order_status_changed",
+        shop_id=order.shop_id,
+        entity_id=order.id,
+        extra={"order_number": order.order_number, "status": OrderStatus.CANCELLED.value},
+        customer_id=order.customer_id,
+    )
 
     db.commit()
+    if background_tasks is not None:
+        background_tasks.add_task(bg_send_order_cancelled_emails, order.id)
+        for pid in restocked_pids:
+            background_tasks.add_task(bg_send_back_in_stock_emails, pid)
     return to_order_detail(load_order_full(db, order.id))

@@ -17,6 +17,7 @@ import { ReturnsPage } from "@/pages/employee/ReturnsPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { CategoriesPage } from "@/pages/manager/CategoriesPage";
+import { AIInsightsPage } from "@/pages/manager/AIInsightsPage";
 import { EmployeesPage } from "@/pages/manager/EmployeesPage";
 import { InventoryPage } from "@/pages/manager/InventoryPage";
 import { ManagerDashboardPage } from "@/pages/manager/ManagerDashboardPage";
@@ -26,7 +27,9 @@ import { SalesHistoryPage as ManagerSalesHistoryPage } from "@/pages/manager/Sal
 import { SettingsPage } from "@/pages/manager/SettingsPage";
 import { SuppliersPage } from "@/pages/manager/SuppliersPage";
 import { RegisterCustomerPage } from "@/pages/RegisterCustomerPage";
+import { GoogleAuthCompletePage } from "@/pages/GoogleAuthCompletePage";
 import { AccountPage } from "@/pages/shop/AccountPage";
+import { CustomerInsightsPage } from "@/pages/shop/CustomerInsightsPage";
 import { CartPage } from "@/pages/shop/CartPage";
 import { CheckoutPage } from "@/pages/shop/CheckoutPage";
 import { OrderDetailPage } from "@/pages/shop/OrderDetailPage";
@@ -49,6 +52,7 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<Navigate to="/register/customer" replace />} />
             <Route path="/register/customer" element={<RegisterCustomerPage />} />
+            <Route path="/auth/google/complete" element={<GoogleAuthCompletePage />} />
             <Route
               path="/change-password"
               element={
@@ -83,6 +87,7 @@ function App() {
               <Route path="orders" element={<OrdersHistoryPage />} />
               <Route path="orders/:id" element={<OrderDetailPage />} />
               <Route path="orders/:id/success" element={<OrderSuccessPage />} />
+              <Route path="insights" element={<CustomerInsightsPage />} />
               <Route path="account" element={<AccountPage />} />
               <Route path="*" element={<Navigate to="/shop" replace />} />
             </Route>
@@ -104,6 +109,8 @@ function App() {
               <Route path="employees" element={<EmployeesPage />} />
               <Route path="suppliers" element={<SuppliersPage />} />
               <Route path="sales-history" element={<ManagerSalesHistoryPage />} />
+              <Route path="ai-insights" element={<AIInsightsPage />} />
+              <Route path="ai-intelligence" element={<AIInsightsPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="stock-history" element={<Navigate to="/manager/sales-history" replace />} />
               <Route path="settings" element={<SettingsPage />} />

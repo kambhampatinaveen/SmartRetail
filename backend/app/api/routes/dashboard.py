@@ -37,6 +37,7 @@ def get_dashboard_summary(
             select(func.count(Product.id)).where(
                 Product.shop_id == shop_id,
                 Product.status == ProductStatus.ACTIVE,
+                Product.is_demo.is_(False),
             )
         )
         or 0
@@ -46,6 +47,7 @@ def get_dashboard_summary(
             select(func.count(Product.id)).where(
                 Product.shop_id == shop_id,
                 Product.status == ProductStatus.PAST,
+                Product.is_demo.is_(False),
             )
         )
         or 0
@@ -57,6 +59,7 @@ def get_dashboard_summary(
             .where(
                 Product.shop_id == shop_id,
                 Product.status == ProductStatus.ACTIVE,
+                Product.is_demo.is_(False),
                 sellable_expr <= 0,
             )
         )
@@ -71,7 +74,11 @@ def get_dashboard_summary(
             )
         )
         .join(Product, Product.id == Inventory.product_id)
-        .where(Product.shop_id == shop_id, Product.status == ProductStatus.ACTIVE)
+        .where(
+            Product.shop_id == shop_id,
+            Product.status == ProductStatus.ACTIVE,
+            Product.is_demo.is_(False),
+        )
     )
     total_stock_value = Decimal(str(total_stock_value_raw or 0)).quantize(
         Decimal("0.01"), rounding=ROUND_HALF_UP
@@ -114,6 +121,7 @@ def get_dashboard_summary(
         .where(
             Product.shop_id == shop_id,
             Product.status == ProductStatus.ACTIVE,
+            Product.is_demo.is_(False),
             sellable_expr > 0,
             sellable_expr <= Product.min_stock,
         )
@@ -139,6 +147,7 @@ def get_dashboard_summary(
         db.scalar(
             select(func.count(Order.id)).where(
                 Order.shop_id == shop_id,
+                Order.is_demo.is_(False),
                 Order.status.in_(active_order_statuses),
             )
         )

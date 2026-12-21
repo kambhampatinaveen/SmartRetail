@@ -11,6 +11,7 @@ import {
   PackageCheck,
   Plus,
   RotateCcw,
+  Star,
   Trash2,
   X,
 } from "lucide-react";
@@ -35,12 +36,13 @@ import { extractApiError } from "@/lib/api";
 import { inferBarcodeType, normalizeBarcode } from "@/lib/barcode";
 import {
   createProduct,
+  deleteUploadedProductImage,
   linkProductBarcode,
   lookupBarcodeUnified,
   resolveMediaUrl,
   unlinkProductBarcode,
   updateProduct,
-  uploadProductImage,
+  uploadProductImageWithPath,
 } from "@/lib/managerApi";
 import type {
   BarcodeEntry,
@@ -139,9 +141,16 @@ export function ProductFormDialog({
   const [updatingBarcodes, setUpdatingBarcodes] = useState(false);
 
   const [minStockError, setMinStockError] = useState<string | null>(null);
+  const [images, setImages] = useState<
+    Array<{ image_url: string; image_path: string | null; isNew?: boolean }>
+  >([]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+
+  const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+  const MAX_FILE_BYTES = 5 * 1024 * 1024;
+  const MAX_IMAGES = 3;
 
   const makeIdemKey = () =>
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -242,6 +251,19 @@ export function ProductFormDialog({
     setProductBarcodes(editing?.barcodes ?? []);
 
     if (editing) {
+      if (editing.images && editing.images.length > 0) {
+        setImages(
+          editing.images.slice(0, 3).map((img) => ({
+            image_url: img.image_url,
+            image_path: img.image_path ?? null,
+            isNew: false,
+          }))
+        );
+      } else if (editing.image_url) {
+        setImages([{ image_url: editing.image_url, image_path: null, isNew: false }]);
+      } else {
+        setImages([]);
+      }
       setForm({
         name: editing.name,
         barcode: editing.barcode ?? "",
@@ -266,6 +288,11 @@ export function ProductFormDialog({
     }
 
     if (prefillCatalog) {
+      setImages(
+        prefillCatalog.image_url
+          ? [{ image_url: prefillCatalog.image_url, image_path: null, isNew: false }]
+          : []
+      );
       setForm({
         ...EMPTY_FORM,
         barcode: prefillCatalog.barcode,
@@ -329,6 +356,7 @@ export function ProductFormDialog({
     }
 
     const prefill = normalizeBarcode(initialBarcode);
+    setImages([]);
     setForm({
       ...EMPTY_FORM,
       barcode: prefill,
@@ -341,20 +369,107 @@ export function ProductFormDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editing, prefillCatalog, prefillExternal, initialLookupResult, initialBarcode]);
 
-  const handleImageChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const validateClientImage = (file: File): string | null => {
+    if (!ALLOWED_TYPES.includes(file.type.toLowerCase())) {
+      return `"${file.name}": Only JPG, PNG, and WEBP images are allowed.`;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      return `"${file.name}" exceeds the 5 MB limit.`;
+    }
+    return null;
+  };
+
+  const handleAddImages = async (event: ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (selected.length === 0) return;
+
+    if (images.length + selected.length > MAX_IMAGES) {
+      toast.error(`You can upload at most ${MAX_IMAGES} images per product.`);
+      return;
+    }
+    for (const file of selected) {
+      const err = validateClientImage(file);
+      if (err) {
+        toast.error(err);
+        return;
+      }
+    }
+
     setUploading(true);
     try {
-      const url = await uploadProductImage(file);
-      setForm((prev) => ({ ...prev, image_url: url }));
-      toast.success("Image uploaded.");
+      const uploaded: Array<{ image_url: string; image_path: string | null; isNew: boolean }> = [];
+      for (const file of selected) {
+        const res = await uploadProductImageWithPath(file);
+        uploaded.push({ image_url: res.image_url, image_path: res.image_path, isNew: true });
+      }
+      setImages((prev) => {
+        const next = [...prev, ...uploaded].slice(0, MAX_IMAGES);
+        setForm((f) => ({ ...f, image_url: next[0]?.image_url ?? "" }));
+        return next;
+      });
+      toast.success(
+        uploaded.length === 1 ? "Image uploaded." : `${uploaded.length} images uploaded.`
+      );
     } catch (err) {
       toast.error(extractApiError(err, "Image upload failed."));
     } finally {
       setUploading(false);
-      event.target.value = "";
     }
+  };
+
+  const handleReplaceImage = async (index: number, event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const err = validateClientImage(file);
+    if (err) {
+      toast.error(err);
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const res = await uploadProductImageWithPath(file);
+      const old = images[index];
+      if (old?.isNew && old.image_path) {
+        void deleteUploadedProductImage(old.image_path).catch(() => {});
+      }
+      setImages((prev) => {
+        const next = prev.map((img, i) =>
+          i === index ? { image_url: res.image_url, image_path: res.image_path, isNew: true } : img
+        );
+        setForm((f) => ({ ...f, image_url: next[0]?.image_url ?? "" }));
+        return next;
+      });
+      toast.success("Image replaced.");
+    } catch (e) {
+      toast.error(extractApiError(e, "Could not replace image."));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleRemoveImage = (index: number) => {
+    const target = images[index];
+    if (target?.isNew && target.image_path) {
+      void deleteUploadedProductImage(target.image_path).catch(() => {});
+    }
+    setImages((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      setForm((f) => ({ ...f, image_url: next[0]?.image_url ?? "" }));
+      return next;
+    });
+  };
+
+  const handleMakeMainImage = (index: number) => {
+    if (index <= 0 || index >= images.length) return;
+    setImages((prev) => {
+      const chosen = prev[index];
+      const next = [chosen, ...prev.filter((_, i) => i !== index)];
+      setForm((f) => ({ ...f, image_url: next[0]?.image_url ?? "" }));
+      return next;
+    });
   };
 
   // Live duplicate-in-shop guard
@@ -434,6 +549,11 @@ export function ProductFormDialog({
     }
 
     setSaving(true);
+    const imagesPayload = images.slice(0, MAX_IMAGES).map((img, idx) => ({
+      image_url: img.image_url,
+      image_path: img.image_path,
+      position: idx,
+    }));
     try {
       let saved: Product;
       if (editing) {
@@ -447,7 +567,8 @@ export function ProductFormDialog({
           purchase_price: form.purchase_price.trim(),
           unit: form.unit.trim() || "unit",
           min_stock: minStockNum,
-          image_url: form.image_url || null,
+          image_url: imagesPayload[0]?.image_url ?? null,
+          images: imagesPayload,
         });
         toast.success(
           `Updated '${saved.name}'${saved.barcode ? ` (barcode: ${saved.barcode})` : ""}.`
@@ -484,7 +605,8 @@ export function ProductFormDialog({
           unit: form.unit.trim() || "unit",
           min_stock: minStockNum,
           initial_stock: initStockNum,
-          image_url: form.image_url || null,
+          image_url: imagesPayload[0]?.image_url ?? null,
+          images: imagesPayload,
           catalog_product_id: linkedCatalogId,
           brand: form.brand.trim() || null,
           size_label: form.size_label.trim() || null,
@@ -847,34 +969,95 @@ export function ProductFormDialog({
 
       {/* STEP 3: Form fields */}
       <fieldset disabled={blockedByExistingShop} className="space-y-4 disabled:opacity-60">
-        <div className="flex items-center gap-4">
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted">
-            {form.image_url ? (
-              <img
-                src={resolveMediaUrl(form.image_url) ?? ""}
-                alt="Preview"
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <ImagePlus className="h-6 w-6 text-muted-foreground" />
-            )}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <Label>Product Images (optional, up to 3)</Label>
+              <p className="text-[11px] text-muted-foreground">
+                JPG, PNG, or WEBP · max 5 MB each · First image is the main display photo.
+              </p>
+            </div>
+            <span className="text-xs font-mono text-muted-foreground">
+              {images.length}/{MAX_IMAGES}
+            </span>
           </div>
-          <div className="flex-1 space-y-1">
-            <Label htmlFor="shared-prod-image">Product Image (optional)</Label>
-            <Input
-              id="shared-prod-image"
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              onChange={(e) => void handleImageChange(e)}
-              disabled={uploading}
-            />
-            {form.image_url && (
-              <Input
-                value={form.image_url}
-                onChange={(e) => setForm({ ...form, image_url: e.target.value })}
-                placeholder="Or image URL"
-                className="h-8 text-xs"
-              />
+
+          <div className="grid grid-cols-3 gap-3">
+            {images.map((img, idx) => (
+              <div
+                key={`${img.image_url}-${idx}`}
+                className={`relative rounded-lg border overflow-hidden bg-muted ${
+                  idx === 0 ? "border-primary ring-1 ring-primary/30" : ""
+                }`}
+              >
+                <img
+                  src={resolveMediaUrl(img.image_url) ?? ""}
+                  alt={`Product ${idx + 1}`}
+                  className="h-24 w-full object-cover"
+                />
+                {idx === 0 && (
+                  <span className="absolute left-1.5 top-1.5 rounded bg-primary px-1.5 py-0.5 text-[9px] font-semibold uppercase text-primary-foreground">
+                    Main
+                  </span>
+                )}
+                <div className="flex items-center justify-between gap-1 bg-background/95 p-1 border-t">
+                  <label className="cursor-pointer text-[10px] font-medium text-primary hover:underline px-1">
+                    Replace
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={uploading}
+                      onChange={(e) => void handleReplaceImage(idx, e)}
+                    />
+                  </label>
+                  <div className="flex items-center gap-0.5">
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleMakeMainImage(idx)}
+                        className="p-0.5 text-muted-foreground hover:text-amber-600 cursor-pointer"
+                        title="Set as main image"
+                      >
+                        <Star className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveImage(idx)}
+                      className="p-0.5 text-muted-foreground hover:text-destructive cursor-pointer"
+                      title="Remove image"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {images.length < MAX_IMAGES && (
+              <label
+                className={`flex h-[122px] flex-col items-center justify-center gap-1 rounded-lg border border-dashed bg-muted/30 text-center text-xs text-muted-foreground hover:border-primary hover:text-primary transition-colors cursor-pointer ${
+                  uploading ? "opacity-50 pointer-events-none" : ""
+                }`}
+              >
+                {uploading ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <ImagePlus className="h-5 w-5" />
+                )}
+                <span className="text-[11px] font-medium">
+                  {uploading ? "Uploading..." : "Add image"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  className="hidden"
+                  disabled={uploading}
+                  onChange={(e) => void handleAddImages(e)}
+                />
+              </label>
             )}
           </div>
         </div>

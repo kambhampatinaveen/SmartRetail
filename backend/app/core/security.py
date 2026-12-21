@@ -14,8 +14,10 @@ def hash_password(password: str) -> str:
     return bcrypt.hashpw(password_bytes, salt).decode("utf-8")
 
 
-def verify_password(plain_password: str, password_hash: str) -> bool:
+def verify_password(plain_password: str, password_hash: str | None) -> bool:
     """Verify a plain-text password against a stored bcrypt hash."""
+    if not password_hash or not plain_password:
+        return False
     try:
         return bcrypt.checkpw(
             plain_password.encode("utf-8"),

@@ -6,6 +6,7 @@ import { CountUpNumber } from "@/components/pos/CountUpNumber";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { RevealCard } from "@/components/shop/RevealCard";
 import { useLiveEventListener } from "@/hooks/useLiveEvents";
+import { fetchFestivalPicks, fetchPopularThisWeek } from "@/lib/analyticsApi";
 import { fetchPublicCategories, fetchPublicProducts } from "@/lib/shopApi";
 import type { PublicCategory, PublicProduct, PublicShopDetail } from "@/types/shop";
 
@@ -16,19 +17,27 @@ export function ShopHomePage() {
 
   const [categories, setCategories] = useState<PublicCategory[]>([]);
   const [products, setProducts] = useState<PublicProduct[]>([]);
+  const [popularWeek, setPopularWeek] = useState<PublicProduct[]>([]);
+  const [festivalName, setFestivalName] = useState<string | null>(null);
+  const [festivalPicks, setFestivalPicks] = useState<PublicProduct[]>([]);
   const [totalProducts, setTotalProducts] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const loadHome = useCallback(async () => {
     setLoading(true);
     try {
-      const [cats, prods] = await Promise.all([
+      const [cats, prods, popWk, festPk] = await Promise.all([
         fetchPublicCategories(),
         fetchPublicProducts({ page: 1, page_size: 10, sort: "popular" }),
+        fetchPopularThisWeek().catch(() => ({ enabled: false, items: [] })),
+        fetchFestivalPicks().catch(() => ({ enabled: false, festival_name: null, items: [] })),
       ]);
       setCategories(cats);
       setProducts(prods.items);
       setTotalProducts(prods.total);
+      setPopularWeek(popWk.enabled ? popWk.items : []);
+      setFestivalName(festPk.enabled ? festPk.festival_name : null);
+      setFestivalPicks(festPk.enabled ? festPk.items : []);
     } finally {
       setLoading(false);
     }
@@ -102,6 +111,55 @@ export function ShopHomePage() {
           ))}
         </div>
       </section>
+
+      {festivalName && festivalPicks.length > 0 && (
+        <section className="space-y-5">
+          <div className="flex items-end justify-between border-b border-[var(--kv-hairline)] pb-3">
+            <div>
+              <p className="kv-mono text-[10px] text-[var(--kv-cobalt)]">Seasonal Picks</p>
+              <h2 className="kv-display text-3xl sm:text-4xl text-[var(--kv-ink)]">
+                {festivalName} Picks
+              </h2>
+            </div>
+            <Link
+              to={`${basePath}/products`}
+              className="kv-mono text-[11px] text-[var(--kv-cobalt)] hover:underline"
+            >
+              View All
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+            {festivalPicks.slice(0, 4).map((product, idx) => (
+              <RevealCard key={product.id} delayMs={Math.min(idx * 45, 220)}>
+                <ProductCard product={product} />
+              </RevealCard>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {popularWeek.length > 0 && (
+        <section className="space-y-5">
+          <div className="flex items-end justify-between border-b border-[var(--kv-hairline)] pb-3">
+            <h2 className="kv-display text-3xl sm:text-4xl text-[var(--kv-ink)]">
+              Popular This Week
+            </h2>
+            <Link
+              to={`${basePath}/products`}
+              className="kv-mono text-[11px] text-[var(--kv-cobalt)] hover:underline"
+            >
+              View All
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+            {popularWeek.slice(0, 4).map((product, idx) => (
+              <RevealCard key={product.id} delayMs={Math.min(idx * 45, 220)}>
+                <ProductCard product={product} />
+              </RevealCard>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="space-y-5">
         <div className="flex items-end justify-between border-b border-[var(--kv-hairline)] pb-3">

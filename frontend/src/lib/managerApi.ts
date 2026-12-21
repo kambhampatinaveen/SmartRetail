@@ -99,6 +99,7 @@ export async function createProduct(payload: {
   price: string;
   purchase_price: string;
   image_url?: string | null;
+  images?: Array<{ image_url: string; image_path?: string | null; position?: number }>;
   unit: string;
   min_stock: number;
   initial_stock: number;
@@ -245,6 +246,7 @@ export async function updateProduct(
     price?: string;
     purchase_price?: string;
     image_url?: string | null;
+    images?: Array<{ image_url: string; image_path?: string | null; position?: number }>;
     unit?: string;
     min_stock?: number;
     is_active?: boolean;
@@ -260,16 +262,27 @@ export async function moveProductToPast(id: number): Promise<Product> {
 }
 
 export async function uploadProductImage(file: File): Promise<string> {
+  const res = await uploadProductImageWithPath(file);
+  return res.image_url;
+}
+
+export async function uploadProductImageWithPath(
+  file: File
+): Promise<{ image_url: string; image_path: string | null }> {
   const formData = new FormData();
   formData.append("file", file);
-  const { data } = await api.post<{ image_url: string }>(
+  const { data } = await api.post<{ image_url: string; image_path?: string | null }>(
     "/api/products/upload-image",
     formData,
     {
       headers: { "Content-Type": "multipart/form-data" },
     }
   );
-  return data.image_url;
+  return { image_url: data.image_url, image_path: data.image_path ?? null };
+}
+
+export async function deleteUploadedProductImage(imagePath: string): Promise<void> {
+  await api.delete("/api/products/uploaded-image", { params: { image_path: imagePath } });
 }
 
 // Inventory
@@ -329,7 +342,15 @@ export async function updateMinStock(
 
 // Notifications
 export async function fetchNotifications(params: {
-  filter?: "all" | "unread" | "low_stock" | "out_of_stock" | "past_product";
+  filter?:
+    | "all"
+    | "unread"
+    | "low_stock"
+    | "out_of_stock"
+    | "past_product"
+    | "weekly_report"
+    | "festival_alert"
+    | "stock_plan_due";
   page?: number;
   page_size?: number;
 }): Promise<NotificationListResponse> {
@@ -426,6 +447,15 @@ export async function resetEmployeePassword(
   const { data } = await api.post<User>(`/api/employees/${id}/reset-password`, {
     temporary_password: temporaryPassword,
   });
+  return data;
+}
+
+export async function resendEmployeeInvite(
+  id: number
+): Promise<User & { temporary_password: string }> {
+  const { data } = await api.post<User & { temporary_password: string }>(
+    `/api/employees/${id}/resend-invite`
+  );
   return data;
 }
 

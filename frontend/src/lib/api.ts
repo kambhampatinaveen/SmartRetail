@@ -35,7 +35,8 @@ api.interceptors.response.use(
     const requestUrl = error.config?.url ?? "";
     const isAuthAttempt =
       requestUrl.includes("/api/auth/login") ||
-      requestUrl.includes("/api/auth/register");
+      requestUrl.includes("/api/auth/register") ||
+      requestUrl.includes("/api/auth/google/");
 
     if (status === 401 && !isAuthAttempt) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);

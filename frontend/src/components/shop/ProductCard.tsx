@@ -1,11 +1,14 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Minus, Plus } from "lucide-react";
+import { Bell, Minus, Package, Plus } from "lucide-react";
+import { toast } from "sonner";
 
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
+import { extractApiError } from "@/lib/api";
 import { resolveMediaUrl } from "@/lib/managerApi";
 import { formatINR } from "@/lib/posApi";
-import { stockBadgeMeta } from "@/lib/shopApi";
+import { requestNotifyMe, stockBadgeMeta } from "@/lib/shopApi";
 import type { PublicProduct } from "@/types/shop";
 
 interface ProductCardProps {
@@ -24,6 +27,30 @@ export function ProductCard({ product }: ProductCardProps) {
   const badge = stockBadgeMeta(product.stock_status);
   const cartLine = cart?.items.find((i) => i.product_id === product.id);
   const outOfStock = product.stock_status === "out_of_stock";
+  const [notified, setNotified] = useState(false);
+  const [notifying, setNotifying] = useState(false);
+
+  useEffect(() => {
+    setNotified(false);
+  }, [product.id, product.stock_status]);
+
+  const handleNotifyMe = async () => {
+    if (!isAuthenticated || user?.role !== "customer") {
+      const next = encodeURIComponent(location.pathname + location.search);
+      navigate(`/login?next=${next}`);
+      return;
+    }
+    setNotifying(true);
+    try {
+      const res = await requestNotifyMe(product.id);
+      setNotified(res.notify_requested);
+      toast.success(res.message || "We'll notify you when this product is back.");
+    } catch (err) {
+      toast.error(extractApiError(err, "Could not save notification request."));
+    } finally {
+      setNotifying(false);
+    }
+  };
 
   const handleAdd = async () => {
     if (!isAuthenticated || user?.role !== "customer") {
@@ -38,17 +65,18 @@ export function ProductCard({ product }: ProductCardProps) {
     <article className="group kv-hairline-card flex h-full flex-col overflow-hidden transition-colors hover:border-[var(--kv-cobalt)]">
       <Link
         to={`${basePath}/products/${product.id}`}
-        className="relative aspect-square w-full overflow-hidden bg-[var(--kv-wash)] border-b border-[var(--kv-hairline)]"
+        className="relative aspect-square w-full overflow-hidden bg-white border-b border-[var(--kv-hairline)] p-2 flex items-center justify-center"
       >
         {imgUrl ? (
           <img
             src={imgUrl}
             alt={product.name}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="flex h-full items-center justify-center kv-mono text-xs text-[var(--kv-muted-2)]">
-            {product.category_name}
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-[var(--kv-muted-2)]">
+            <Package className="h-9 w-9 opacity-45" />
+            <span className="kv-mono text-[10px]">{product.category_name}</span>
           </div>
         )}
         <span
@@ -98,14 +126,23 @@ export function ProductCard({ product }: ProductCardProps) {
                   <Plus className="h-3 w-3" />
                 </button>
               </div>
+            ) : outOfStock ? (
+              <button
+                type="button"
+                disabled={notified || notifying}
+                onClick={() => void handleNotifyMe()}
+                className="kv-btn-secondary !px-2.5 !py-1.5 !text-[10px] inline-flex items-center gap-1"
+              >
+                <Bell className="h-3 w-3" />
+                {notified ? "We'll notify you" : notifying ? "Saving..." : "Notify me"}
+              </button>
             ) : (
               <button
                 type="button"
-                disabled={outOfStock}
                 onClick={() => void handleAdd()}
                 className="kv-btn-secondary !px-3 !py-1.5 !text-[10px]"
               >
-                {outOfStock ? "Sold Out" : "Add"}
+                Add
               </button>
             ))}
         </div>

@@ -100,7 +100,11 @@ def list_active_inventory(
         - func.coalesce(Inventory.reserved_quantity, 0)
     )
 
-    base_active = [Product.shop_id == shop_id, Product.status == ProductStatus.ACTIVE]
+    base_active = [
+        Product.shop_id == shop_id,
+        Product.status == ProductStatus.ACTIVE,
+        Product.is_demo.is_(False),
+    ]
     total_in_inventory = int(
         db.scalar(select(func.count(Product.id)).where(*base_active)) or 0
     )

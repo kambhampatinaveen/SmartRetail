@@ -3,13 +3,27 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Eye, EyeOff, LogIn } from "lucide-react";
 import { toast } from "sonner";
 
+import { GoogleSignInButton } from "@/components/shared/GoogleSignInButton";
 import { useAuth } from "@/context/AuthContext";
 import { extractApiError } from "@/lib/api";
 import { getPortalHomePath } from "@/types/auth";
 
+const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
+  cancelled: "Google sign-in was cancelled.",
+  staff_not_allowed:
+    "Google sign-in is for customer accounts only. Managers and employees must sign in with email and password.",
+  email_not_verified: "Your Google email address must be verified before signing in.",
+  account_disabled: "This account has been deactivated. Please contact the store.",
+  google_account_mismatch: "This email is already linked to a different Google account.",
+  not_configured: "Google sign-in is not configured yet on the server.",
+  invalid_state: "Google sign-in session expired or failed security check. Please try again.",
+  oauth_failed: "Google sign-in could not be completed. Please try again.",
+};
+
 export function LoginPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const nextParam = searchParams.get("next");
+  const googleErrorCode = searchParams.get("google_error");
   const safeNext =
     nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
       ? nextParam
@@ -23,6 +37,18 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!googleErrorCode) return;
+    const msg =
+      GOOGLE_ERROR_MESSAGES[googleErrorCode] ||
+      "Google sign-in could not be completed. Please try again.";
+    setError(msg);
+    toast.error(msg);
+    const nextSearch = new URLSearchParams(searchParams);
+    nextSearch.delete("google_error");
+    setSearchParams(nextSearch, { replace: true });
+  }, [googleErrorCode, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!loading && isAuthenticated && user) {
@@ -156,6 +182,18 @@ export function LoginPage() {
               {submitting ? "Signing in..." : "Login"}
             </button>
           </form>
+
+          <div className="space-y-3">
+            <div className="relative flex items-center py-1">
+              <div className="flex-grow border-t border-[var(--kv-hairline)]" />
+              <span className="mx-3 kv-mono text-[10px] text-[var(--kv-muted-2)]">OR</span>
+              <div className="flex-grow border-t border-[var(--kv-hairline)]" />
+            </div>
+            <GoogleSignInButton nextPath={safeNext ?? "/shop"} />
+            <p className="text-center kv-mono text-[10px] text-[var(--kv-muted-2)]">
+              Customers only · Staff use email &amp; password
+            </p>
+          </div>
 
           <div className="border-t border-[var(--kv-hairline)] pt-5 text-center text-sm text-[var(--kv-muted-1)]">
             <p>

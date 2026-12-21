@@ -119,6 +119,9 @@ class AlertType(str, Enum):
     OVERSTOCK = "overstock"
     ANOMALY = "anomaly"
     SYSTEM = "system"
+    WEEKLY_REPORT = "weekly_report"
+    FESTIVAL_ALERT = "festival_alert"
+    STOCK_PLAN_DUE = "stock_plan_due"
 
 
 class AlertSeverity(str, Enum):
@@ -134,3 +137,53 @@ class ReportStatus(str, Enum):
 
     GENERATED = "generated"
     ARCHIVED = "archived"
+
+
+class AgentRunTrigger(str, Enum):
+    """How an agent run was triggered."""
+
+    SCHEDULE = "SCHEDULE"
+    MANUAL = "MANUAL"
+    EVENT = "EVENT"
+
+
+class AgentRunStatus(str, Enum):
+    """Outcome status of an agent run."""
+
+    RUNNING = "RUNNING"
+    SUCCESS = "SUCCESS"
+    FAILED = "FAILED"
+    SKIPPED = "SKIPPED"
+
+
+class RecommendationType(str, Enum):
+    """Advisory recommendation action categories."""
+
+    STOCK_UP = "STOCK_UP"
+    WATCH = "WATCH"
+    REDUCE = "REDUCE"
+    FESTIVAL_STOCK = "FESTIVAL_STOCK"
+    INFO = "INFO"
+
+
+class RecommendationStatus(str, Enum):
+    """Manager decision status on an AI recommendation."""
+
+    NEW = "NEW"
+    ACCEPTED = "ACCEPTED"
+    DISMISSED = "DISMISSED"
+
+
+class ConfidenceLevel(str, Enum):
+    """Data-backed confidence rating shown on every AI report and recommendation."""
+
+    HIGH = "HIGH"
+    MEDIUM = "MEDIUM"
+    LOW = "LOW"
+
+
+class FestivalTagSource(str, Enum):
+    """Who created a product/category festival tag."""
+
+    MANAGER = "MANAGER"
+    AGENT_LEARNED = "AGENT_LEARNED"

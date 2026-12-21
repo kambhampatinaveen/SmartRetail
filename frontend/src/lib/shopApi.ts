@@ -13,6 +13,7 @@ import type {
   PublicProductDetail,
   PublicShopDetail,
   RazorpayOrderInfo,
+  ReturnRequest,
   ShopProfile,
 } from "@/types/shop";
 
@@ -179,12 +180,74 @@ export async function fetchCustomerOrder(orderId: number): Promise<OrderDetail> 
   return data;
 }
 
-export async function cancelCustomerOrder(orderId: number): Promise<OrderDetail> {
-  const { data } = await api.post<OrderDetail>(`/api/store/orders/${orderId}/cancel`);
+export async function cancelCustomerOrder(
+  orderId: number,
+  reason: string
+): Promise<OrderDetail> {
+  const { data } = await api.post<OrderDetail>(
+    `/api/store/orders/${orderId}/cancel`,
+    { reason }
+  );
+  return data;
+}
+
+export async function fetchCustomerOrderReturns(
+  orderId: number
+): Promise<ReturnRequest[]> {
+  const { data } = await api.get<ReturnRequest[]>(
+    `/api/store/orders/${orderId}/returns`
+  );
+  return data;
+}
+
+export async function createCustomerReturnRequest(
+  orderId: number,
+  payload: { items: Array<{ order_item_id: number; quantity: number }>; reason: string }
+): Promise<ReturnRequest> {
+  const { data } = await api.post<ReturnRequest>(
+    `/api/store/orders/${orderId}/returns`,
+    payload
+  );
+  return data;
+}
+
+export async function fetchStaffReturns(status?: string): Promise<ReturnRequest[]> {
+  const { data } = await api.get<ReturnRequest[]>("/api/staff/returns", {
+    params: status ? { status } : undefined,
+  });
+  return data;
+}
+
+export async function confirmStaffReturn(
+  returnId: number,
+  items: Array<{ return_item_id: number; is_sellable: boolean }>
+): Promise<ReturnRequest> {
+  const { data } = await api.post<ReturnRequest>(
+    `/api/staff/returns/${returnId}/confirm`,
+    { items }
+  );
+  return data;
+}
+
+export async function rejectStaffReturn(
+  returnId: number,
+  rejection_reason: string
+): Promise<ReturnRequest> {
+  const { data } = await api.post<ReturnRequest>(
+    `/api/staff/returns/${returnId}/reject`,
+    { rejection_reason }
+  );
   return data;
 }
 
 // Staff Orders (employee & manager)
+export async function fetchUnpackedOrdersCount(): Promise<number> {
+  const { data } = await api.get<{ unpacked_count: number }>(
+    "/api/staff/orders/unpacked-count"
+  );
+  return data.unpacked_count;
+}
+
 export async function fetchStaffOrders(params: {
   status?: OrderStatus;
   search?: string;
@@ -216,7 +279,51 @@ export async function updateStaffOrderStatus(
 }
 
 export function formatOrderStatus(status: string): string {
+  if (status === "packing") return "Preparing";
+  if (status === "packed") return "Ready";
+  if (status === "ready_for_pickup") return "Ready for Pickup";
   return status.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export interface StaffOrderNotification {
+  id: number;
+  order_id: number | null;
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export async function fetchStaffNotifications(): Promise<{
+  unread_count: number;
+  items: StaffOrderNotification[];
+}> {
+  const { data } = await api.get("/api/staff/notifications");
+  return data;
+}
+
+export async function markStaffNotificationRead(id: number): Promise<void> {
+  await api.post(`/api/staff/notifications/${id}/read`);
+}
+
+export async function markAllStaffNotificationsRead(): Promise<void> {
+  await api.post("/api/staff/notifications/mark-all-read");
+}
+
+export async function fetchNotifyMeStatus(productId: number): Promise<boolean> {
+  const { data } = await api.get<{ notify_requested: boolean }>(
+    `/api/store/products/${productId}/notify-me`
+  );
+  return data.notify_requested;
+}
+
+export async function requestNotifyMe(
+  productId: number
+): Promise<{ notify_requested: boolean; message: string }> {
+  const { data } = await api.post<{ notify_requested: boolean; message: string }>(
+    `/api/store/products/${productId}/notify-me`
+  );
+  return data;
 }
 
 export function stockBadgeMeta(status: "in_stock" | "low_stock" | "out_of_stock"): {
@@ -225,7 +332,7 @@ export function stockBadgeMeta(status: "in_stock" | "low_stock" | "out_of_stock"
 } {
   if (status === "out_of_stock") {
     return {
-      label: "Out of stock",
+      label: "Product unavailable",
       className: "border-[#d9dbe0] text-[#6b6f78] bg-[#f7f8fa]",
     };
   }

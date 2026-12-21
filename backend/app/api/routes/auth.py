@@ -140,6 +140,11 @@ def change_password(
     db: Session = Depends(get_db),
 ) -> UserMeResponse:
     """Change the authenticated user's password and clear must_change_password."""
+    if not current_user.password_hash:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This account signs in with Google and does not have a password set.",
+        )
     if not verify_password(payload.current_password, current_user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

@@ -4,7 +4,7 @@ from datetime import date, datetime, time, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -14,6 +14,7 @@ from app.agents.inventory_agent import (
     compute_stock_status,
     days_until_past,
 )
+from app.services.email_service import bg_send_back_in_stock_emails
 from app.services.event_bus import schedule_event
 from app.services.inventory_service import (
     batch_stats_subquery as _batch_stats_subquery,
@@ -207,6 +208,7 @@ def add_stock(
     product_id: int,
     payload: AddStockRequest,
     request: Request,
+    background_tasks: BackgroundTasks = None,  # type: ignore[assignment]
     manager: User = Depends(require_roles(UserRole.MANAGER)),
     shop_id: int = Depends(get_current_shop_id),
     db: Session = Depends(get_db),
@@ -226,6 +228,7 @@ def add_stock(
 
     product, inventory = _get_or_lock_inventory(db, shop_id, product_id)
     old_available = inventory.available_quantity
+    old_sellable = compute_sellable(inventory)
 
     batch_number = (
         payload.batch_number.strip()
@@ -317,6 +320,9 @@ def add_stock(
     db.commit()
     db.refresh(product)
     db.refresh(inventory)
+    new_sellable = compute_sellable(inventory)
+    if old_sellable <= 0 and new_sellable > 0 and background_tasks is not None:
+        background_tasks.add_task(bg_send_back_in_stock_emails, product.id)
 
     stats = db.execute(
         select(func.count(InventoryBatch.id), func.min(InventoryBatch.expiry_date)).where(
@@ -333,12 +339,14 @@ def adjust_stock(
     product_id: int,
     payload: AdjustStockRequest,
     request: Request,
+    background_tasks: BackgroundTasks = None,  # type: ignore[assignment]
     manager: User = Depends(require_roles(UserRole.MANAGER)),
     shop_id: int = Depends(get_current_shop_id),
     db: Session = Depends(get_db),
 ) -> InventoryItemResponse:
     product, inventory = _get_or_lock_inventory(db, shop_id, product_id)
     old_available = inventory.available_quantity
+    old_sellable = compute_sellable(inventory)
     new_available = old_available + payload.quantity_change
 
     if new_available < 0:
@@ -390,6 +398,9 @@ def adjust_stock(
     db.commit()
     db.refresh(product)
     db.refresh(inventory)
+    new_sellable = compute_sellable(inventory)
+    if old_sellable <= 0 and new_sellable > 0 and background_tasks is not None:
+        background_tasks.add_task(bg_send_back_in_stock_emails, product.id)
 
     stats = db.execute(
         select(func.count(InventoryBatch.id), func.min(InventoryBatch.expiry_date)).where(

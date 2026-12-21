@@ -1,6 +1,7 @@
+import secrets
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -12,10 +13,12 @@ from app.models.enums import UserRole
 from app.models.user import User
 from app.schemas.auth import (
     CreateEmployeeRequest,
+    ResendInviteResponse,
     ResetEmployeePasswordRequest,
     UserMeResponse,
 )
 from app.schemas.employee import EmployeeStatusRequest, EmployeeUpdateRequest
+from app.services.email_service import bg_send_employee_invite, is_smtp_configured
 
 router = APIRouter(prefix="/employees", tags=["employees"])
 
@@ -66,6 +69,7 @@ def list_employees(
 def create_employee(
     payload: CreateEmployeeRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     current_manager: User = Depends(require_roles(UserRole.MANAGER)),
     shop_id: int = Depends(get_current_shop_id),
     db: Session = Depends(get_db),
@@ -105,7 +109,27 @@ def create_employee(
         request=request,
     )
     db.commit()
-    return UserMeResponse.from_user(_get_employee_or_404(db, shop_id, employee.id))
+    created = UserMeResponse.from_user(_get_employee_or_404(db, shop_id, employee.id))
+
+    if is_smtp_configured():
+        background_tasks.add_task(
+            bg_send_employee_invite,
+            shop_id=shop_id,
+            employee_id=created.id,
+            employee_name=created.name,
+            employee_email=created.email,
+            temporary_password=payload.password,
+            nonce=secrets.token_hex(6),
+        )
+        created.invite_email_status = "queued"
+        created.invite_email_message = f"Invite email is being sent to {created.email}."
+    else:
+        created.invite_email_status = "not_configured"
+        created.invite_email_message = (
+            "Employee added, but SMTP email is not configured in backend .env so the invite email was not sent. "
+            "Share the temporary password manually."
+        )
+    return created
 
 
 @router.put("/{employee_id}", response_model=UserMeResponse)
@@ -220,3 +244,69 @@ def reset_employee_password(
     )
     db.commit()
     return UserMeResponse.from_user(_get_employee_or_404(db, shop_id, employee.id))
+
+
+def _generate_temp_password() -> str:
+    letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz"
+    digits = "23456789"
+    return (
+        "Sr"
+        + "".join(secrets.choice(letters) for _ in range(6))
+        + "".join(secrets.choice(digits) for _ in range(4))
+    )
+
+
+@router.post("/{employee_id}/resend-invite", response_model=ResendInviteResponse)
+def resend_employee_invite(
+    employee_id: int,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    current_manager: User = Depends(require_roles(UserRole.MANAGER)),
+    shop_id: int = Depends(get_current_shop_id),
+    db: Session = Depends(get_db),
+) -> ResendInviteResponse:
+    """Generate a new temporary password, force change on next login, and resend invite email."""
+    employee = _get_employee_or_404(db, shop_id, employee_id)
+    new_temp_pw = _generate_temp_password()
+    employee.password_hash = hash_password(new_temp_pw)
+    employee.must_change_password = True
+
+    log_audit(
+        db,
+        actor_id=current_manager.id,
+        shop_id=shop_id,
+        action="employee.resend_invite",
+        entity_type="user",
+        entity_id=employee.id,
+        request=request,
+    )
+    db.commit()
+
+    refreshed = UserMeResponse.from_user(_get_employee_or_404(db, shop_id, employee.id))
+    if is_smtp_configured():
+        background_tasks.add_task(
+            bg_send_employee_invite,
+            shop_id=shop_id,
+            employee_id=refreshed.id,
+            employee_name=refreshed.name,
+            employee_email=refreshed.email,
+            temporary_password=new_temp_pw,
+            nonce=secrets.token_hex(6),
+        )
+        invite_status = "queued"
+        invite_msg = f"New invite email with temporary password is being sent to {refreshed.email}."
+    else:
+        invite_status = "not_configured"
+        invite_msg = (
+            "New temporary password created, but SMTP email is not configured in backend .env. "
+            "Share the credentials manually."
+        )
+
+    return ResendInviteResponse(
+        **{
+            **refreshed.model_dump(),
+            "invite_email_status": invite_status,
+            "invite_email_message": invite_msg,
+        },
+        temporary_password=new_temp_pw,
+    )

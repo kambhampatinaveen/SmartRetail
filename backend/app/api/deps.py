@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session, joinedload
 
@@ -22,7 +22,15 @@ def _unauthorized(detail: str = "Could not validate credentials") -> HTTPExcepti
     )
 
 
+_PW_CHANGE_ALLOWED_PATHS = {
+    "/api/auth/me",
+    "/api/auth/change-password",
+    "/api/auth/logout",
+}
+
+
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
@@ -73,6 +81,13 @@ def get_current_user(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="This shop has been deactivated",
             )
+
+    # Force employees/users with temporary passwords to change them before using any other API.
+    if user.must_change_password and request.url.path.rstrip("/") not in _PW_CHANGE_ALLOWED_PATHS:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You must change your temporary password before using this feature.",
+        )
 
     return user
 

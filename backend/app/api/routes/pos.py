@@ -48,12 +48,17 @@ from app.schemas.pos import (
     CheckoutRequest,
     DailyHistoryBillItem,
     DailyHistoryBillRow,
+    DailyHistoryCombinedSection,
+    DailyHistoryOnlineOrderRow,
+    DailyHistoryOnlineSection,
     DailyHistoryProductSummary,
     DailyHistoryResponse,
+    DailyHistoryStoreSection,
     EmployeeDashboardResponse,
     InvoiceItemResponse,
     InvoicePaymentResponse,
     InvoiceResponse,
+    LatestActivityItem,
     POSProductResponse,
     ReturnLineSummary,
     ReturnResponse,
@@ -70,6 +75,11 @@ from app.services.barcode_scanner import (
 )
 from app.services.event_bus import schedule_event
 from app.services.product_service import find_product_by_barcode
+from app.services.sales_query import (
+    count_unpacked_online_orders,
+    query_unified_sales,
+    today_in_store_tz,
+)
 
 # Simple per-user sliding-window rate limiter for POST /api/pos/scan-image
 _SCAN_RATE_LOCK = threading.Lock()
@@ -560,132 +570,130 @@ def compute_employee_daily_history(
     *,
     now: datetime | None = None,
 ) -> DailyHistoryResponse:
-    """Compute strictly 'today' in STORE_TIMEZONE for the logged-in employee."""
-    tz = ZoneInfo(settings.STORE_TIMEZONE)
-    ref = now.astimezone(tz) if now is not None else datetime.now(tz)
-    today_local = ref.date()
-    start_utc = datetime.combine(today_local, time.min, tzinfo=tz).astimezone(timezone.utc)
-    end_utc = datetime.combine(today_local, time.max, tzinfo=tz).astimezone(timezone.utc)
+    """Compute strictly 'today' in STORE_TIMEZONE using the shared sales_query service.
 
-    sales = db.scalars(
-        select(Sale)
-        .options(
-            joinedload(Sale.cashier),
-            joinedload(Sale.items).joinedload(SaleItem.product),
-            joinedload(Sale.payments),
-        )
-        .where(
-            Sale.shop_id == shop_id,
-            Sale.cashier_id == user.id,
-            Sale.status.in_([SaleStatus.COMPLETED, SaleStatus.REFUNDED]),
-            Sale.sold_at >= start_utc,
-            Sale.sold_at <= end_utc,
-        )
-        .order_by(Sale.sold_at.desc(), Sale.id.desc())
-    ).unique().all()
+    - Store sales: strictly this employee's own POS bills (unless manager).
+    - Online orders: store-wide confirmed orders (handled_by_me flagged via OrderStatusHistory).
+    """
+    today_local = today_in_store_tz(now)
+    cashier_scope = user.id if user.role == UserRole.EMPLOYEE else None
 
-    # Also capture refunds processed TODAY (even for older invoices!) by checking Refund payments paid today.
-    refunds_today_payments = db.scalars(
-        select(Payment)
-        .join(Sale, Sale.id == Payment.sale_id)
-        .where(
-            Sale.shop_id == shop_id,
-            Sale.cashier_id == user.id,
-            Payment.status == PaymentStatus.REFUNDED,
-            Payment.paid_at >= start_utc,
-            Payment.paid_at <= end_utc,
-        )
-    ).all()
-    refunds_today_total = _q(
-        sum((p.amount for p in refunds_today_payments), Decimal("0.00"))
+    res = query_unified_sales(
+        db,
+        shop_id,
+        date_from=today_local,
+        date_to=today_local,
+        channel="all",
+        store_cashier_id=cashier_scope,
+        actor_user_id=user.id,
+        include_refunds_paid_in_range=True,
     )
 
-    product_agg: dict[int, tuple[str, int, Decimal]] = {}
-    bills: list[DailyHistoryBillRow] = []
-    gross_today = Decimal("0.00")
-    total_items = 0
-
-    for sale in sales:
-        gross = _q(sale.total_amount)
-        sale_refund = _q(
-            sum(
-                (p.amount for p in sale.payments if p.status == PaymentStatus.REFUNDED),
-                Decimal("0.00"),
-            )
-        )
-        primary_payment = next(
-            (p for p in sale.payments if p.status == PaymentStatus.COMPLETED),
-            sale.payments[0] if sale.payments else None,
-        )
-        line_items: list[DailyHistoryBillItem] = []
-        bill_qty = 0
-        for item in sale.items:
-            p_name = item.product.name if item.product else f"Product #{item.product_id}"
-            net_qty = max(0, item.quantity - item.returned_quantity)
-            bill_qty += net_qty
-            if net_qty > 0:
-                prev_name, prev_qty, prev_amt = product_agg.get(
-                    item.product_id, (p_name, 0, Decimal("0.00"))
-                )
-                product_agg[item.product_id] = (
-                    prev_name,
-                    prev_qty + net_qty,
-                    _q(prev_amt + item.unit_price * net_qty),
-                )
-            line_items.append(
+    store_rows = [
+        DailyHistoryBillRow(
+            sale_id=sr.sale_id,
+            invoice_number=sr.invoice_number,
+            sold_at=sr.sold_at,
+            payment_method=sr.payment_method,
+            gross_total=sr.gross_total,
+            refund_amount=sr.refund_amount,
+            net_total=sr.net_total,
+            item_count=sr.item_count,
+            status=SaleStatus(sr.status),
+            items=[
                 DailyHistoryBillItem(
-                    product_id=item.product_id,
-                    product_name=p_name,
-                    quantity=item.quantity,
-                    returned_quantity=item.returned_quantity,
-                    unit_price=_q(item.unit_price),
-                    line_total=_q(item.line_total),
+                    product_id=li.product_id,
+                    product_name=li.product_name,
+                    quantity=li.quantity,
+                    returned_quantity=li.returned_quantity,
+                    unit_price=li.unit_price,
+                    line_total=li.line_total,
                 )
-            )
-
-        gross_today += gross
-        total_items += bill_qty
-        bills.append(
-            DailyHistoryBillRow(
-                sale_id=sale.id,
-                invoice_number=sale.receipt_number,
-                sold_at=sale.sold_at,
-                payment_method=(
-                    primary_payment.method.value.upper() if primary_payment else "CASH"
-                ),
-                gross_total=gross,
-                refund_amount=sale_refund,
-                net_total=_q(gross - sale_refund),
-                item_count=bill_qty,
-                status=sale.status,
-                items=line_items,
-            )
+                for li in sr.items
+            ],
         )
-
-    total_sold_net = _q(gross_today - refunds_today_total)
-    product_summary = [
-        DailyHistoryProductSummary(
-            product_id=pid,
-            product_name=name,
-            quantity_sold=qty,
-            amount=_q(amt),
-        )
-        for pid, (name, qty, amt) in sorted(
-            product_agg.items(),
-            key=lambda kv: (kv[1][1], kv[1][2]),
-            reverse=True,
-        )
+        for sr in res.store_rows
     ]
+
+    online_rows = [
+        DailyHistoryOnlineOrderRow(
+            order_id=ol.order_id,
+            order_number=ol.order_number,
+            placed_at=ol.placed_at,
+            confirmed_at=ol.confirmed_at,
+            customer_name=ol.customer_name,
+            fulfillment_type=ol.fulfillment_type,
+            payment_method=ol.payment_method,
+            payment_status=ol.payment_status,
+            status=ol.status,
+            gross_total=ol.gross_total,
+            refund_amount=ol.refund_amount,
+            net_total=ol.net_total,
+            item_count=ol.item_count,
+            handled_by_me=ol.handled_by_me,
+            items=[
+                DailyHistoryBillItem(
+                    product_id=li.product_id,
+                    product_name=li.product_name,
+                    quantity=li.quantity,
+                    returned_quantity=0,
+                    unit_price=li.unit_price,
+                    line_total=li.line_total,
+                )
+                for li in ol.items
+            ],
+        )
+        for ol in res.online_rows
+    ]
+
+    def _to_prod_summary(items):
+        return [
+            DailyHistoryProductSummary(
+                product_id=p.product_id,
+                product_name=p.product_name,
+                quantity_sold=p.quantity_sold,
+                amount=p.amount,
+            )
+            for p in items
+        ]
+
+    store_prods = _to_prod_summary(res.store_products)
+    online_prods = _to_prod_summary(res.online_products)
+    combined_prods = _to_prod_summary(res.combined_products)
 
     return DailyHistoryResponse(
         today_date=today_local,
+        date=today_local,
         timezone=settings.STORE_TIMEZONE,
-        total_sold_today=total_sold_net,
-        bill_count=len(sales),
-        items_sold=total_items,
-        refunds_today=refunds_today_total,
-        product_summary=product_summary,
-        bills=bills,
+        total_sold_today=res.combined_total,
+        bill_count=res.store_bills_count,
+        items_sold=res.combined_items_count,
+        refunds_today=res.combined_refunds,
+        product_summary=combined_prods,
+        bills=store_rows,
+        store=DailyHistoryStoreSection(
+            total=res.store_total,
+            bills=res.store_bills_count,
+            items=res.store_items_count,
+            refunds=res.store_refunds,
+            rows=store_rows,
+            product_summary=store_prods,
+        ),
+        online=DailyHistoryOnlineSection(
+            total=res.online_total,
+            orders=res.online_orders_count,
+            items=res.online_items_count,
+            refunds=res.online_refunds,
+            rows=online_rows,
+            product_summary=online_prods,
+        ),
+        combined=DailyHistoryCombinedSection(
+            total=res.combined_total,
+            count=res.combined_count,
+            items=res.combined_items_count,
+            refunds=res.combined_refunds,
+            product_summary=combined_prods,
+        ),
     )
 
 
@@ -769,48 +777,81 @@ def get_employee_dashboard(
     db: Session = Depends(get_db),
 ) -> EmployeeDashboardResponse:
     response.headers["Cache-Control"] = "no-store"
-    _, start_dt, end_dt = _store_today_bounds_utc()
+    daily = compute_employee_daily_history(db, shop_id, user)
+    unpacked_count = count_unpacked_online_orders(db, shop_id)
 
-    if user.role == UserRole.EMPLOYEE:
-        daily = compute_employee_daily_history(db, shop_id, user)
-        recent_sales = db.scalars(
-            select(Sale)
-            .options(joinedload(Sale.cashier), joinedload(Sale.items), joinedload(Sale.payments))
-            .where(
-                Sale.shop_id == shop_id,
-                Sale.cashier_id == user.id,
-                Sale.sold_at >= start_dt,
-                Sale.sold_at <= end_dt,
+    # Mix store bills + online orders sorted by time (newest first), limit 5
+    activity: list[LatestActivityItem] = []
+    for b in daily.store.rows:
+        activity.append(
+            LatestActivityItem(
+                id=f"store-{b.sale_id}",
+                channel="STORE",
+                record_id=b.sale_id,
+                reference_number=b.invoice_number,
+                timestamp=b.sold_at,
+                item_count=b.item_count,
+                payment_method=b.payment_method,
+                status=b.status.value,
+                total_amount=b.net_total,
+                handled_by_me=True,
             )
-            .order_by(Sale.sold_at.desc(), Sale.id.desc())
-            .limit(5)
-        ).unique().all()
-        return EmployeeDashboardResponse(
-            today_sales_total=daily.total_sold_today,
-            today_bill_count=daily.bill_count,
-            recent_sales=[_to_sale_summary(s) for s in recent_sales],
         )
+    for o in daily.online.rows:
+        activity.append(
+            LatestActivityItem(
+                id=f"online-{o.order_id}",
+                channel="ONLINE",
+                record_id=o.order_id,
+                reference_number=o.order_number,
+                timestamp=o.confirmed_at,
+                item_count=o.item_count,
+                payment_method=o.payment_method,
+                status=o.status,
+                total_amount=o.net_total,
+                handled_by_me=o.handled_by_me,
+                customer_name=o.customer_name,
+                fulfillment_type=o.fulfillment_type,
+            )
+        )
+    activity.sort(key=lambda a: a.timestamp, reverse=True)
+    latest_5 = activity[:5]
 
-    base_filters = [Sale.shop_id == shop_id, Sale.sold_at >= start_dt, Sale.sold_at <= end_dt]
-    stats = db.execute(
-        select(
-            func.coalesce(func.sum(Sale.total_amount), Decimal("0.00")),
-            func.count(Sale.id),
-        ).where(*base_filters)
-    ).one()
-
-    recent_sales = db.scalars(
-        select(Sale)
-        .options(joinedload(Sale.cashier), joinedload(Sale.items), joinedload(Sale.payments))
-        .where(*base_filters)
-        .order_by(Sale.sold_at.desc(), Sale.id.desc())
-        .limit(5)
-    ).unique().all()
+    recent_sales = [
+        SaleSummaryResponse(
+            id=b.sale_id,
+            invoice_number=b.invoice_number,
+            sold_at=b.sold_at,
+            status=b.status,
+            cashier_id=user.id if user.role == UserRole.EMPLOYEE else None,
+            cashier_name=user.full_name,
+            customer_name=None,
+            item_count=b.item_count,
+            total_amount=b.net_total,
+            payment_method=(
+                PaymentMethod(b.payment_method.lower())
+                if b.payment_method.lower() in {"cash", "card", "upi", "bank_transfer", "wallet"}
+                else PaymentMethod.CASH
+            ),
+            total_refunded=b.refund_amount,
+        )
+        for b in daily.store.rows[:5]
+    ]
 
     return EmployeeDashboardResponse(
-        today_sales_total=_q(Decimal(str(stats[0] or 0))),
-        today_bill_count=int(stats[1] or 0),
-        recent_sales=[_to_sale_summary(s) for s in recent_sales],
+        today_sales_total=daily.combined.total,
+        today_bill_count=daily.store.bills,
+        recent_sales=recent_sales,
+        date=daily.date,
+        timezone=daily.timezone,
+        my_store_sales_total=daily.store.total,
+        my_store_bill_count=daily.store.bills,
+        online_orders_total=daily.online.total,
+        online_orders_count=daily.online.orders,
+        items_sold_today=daily.combined.items,
+        combined_sales_total=daily.combined.total,
+        unpacked_orders_count=unpacked_count,
+        latest_activity=latest_5,
     )
 
 

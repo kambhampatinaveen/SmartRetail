@@ -9,6 +9,9 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import (
     addresses,
+    ai_insights,
+    ai_intelligence,
+    analytics,
     auth,
     cart,
     catalog,
@@ -16,20 +19,23 @@ from app.api.routes import (
     dashboard,
     employees,
     events,
+    google_auth,
     health,
     inventory,
     notifications,
+    order_returns,
     orders,
     pos,
     product_catalog,
     products,
     sales_history,
     shops,
+    staff_notifications,
     staff_orders,
     store,
     suppliers,
 )
-from app.agents.inventory_agent import start_scheduler, stop_scheduler
+from app.agents.scheduler import start_scheduler, stop_scheduler
 from app.core.bootstrap import bootstrap_default_store_and_manager
 from app.core.config import settings
 
@@ -91,6 +97,7 @@ def create_app() -> FastAPI:
     prefix = settings.API_V1_PREFIX
     application.include_router(health.router, prefix=prefix)
     application.include_router(auth.router, prefix=prefix)
+    application.include_router(google_auth.router, prefix=prefix)
     application.include_router(shops.shop_profile_router, prefix=prefix)
     application.include_router(store.router, prefix=prefix)
     application.include_router(employees.router, prefix=prefix)
@@ -100,6 +107,9 @@ def create_app() -> FastAPI:
     application.include_router(inventory.router, prefix=prefix)
     application.include_router(suppliers.router, prefix=prefix)
     application.include_router(dashboard.router, prefix=prefix)
+    application.include_router(analytics.router, prefix=prefix)
+    application.include_router(ai_insights.router, prefix=prefix)
+    application.include_router(ai_intelligence.router, prefix=prefix)
     application.include_router(events.router, prefix=prefix)
     application.include_router(notifications.router, prefix=prefix)
     application.include_router(sales_history.router, prefix=prefix)
@@ -108,7 +118,10 @@ def create_app() -> FastAPI:
     application.include_router(cart.router, prefix=prefix)
     application.include_router(addresses.router, prefix=prefix)
     application.include_router(orders.router, prefix=prefix)
+    application.include_router(staff_notifications.router, prefix=prefix)
     application.include_router(staff_orders.router, prefix=prefix)
+    application.include_router(order_returns.customer_router, prefix=prefix)
+    application.include_router(order_returns.staff_router, prefix=prefix)
     return application
 
 

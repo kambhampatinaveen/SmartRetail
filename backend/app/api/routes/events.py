@@ -23,8 +23,9 @@ async def _event_stream(
     channel: str,
     *,
     shop_id: int | None = None,
+    user_id: int | None = None,
 ) -> AsyncGenerator[str, None]:
-    sub = event_bus.subscribe(channel, shop_id=shop_id)  # type: ignore[arg-type]
+    sub = event_bus.subscribe(channel, shop_id=shop_id, user_id=user_id)  # type: ignore[arg-type]
     try:
         # Confirm connection immediately so clients turn LIVE indicator green.
         yield "event: connected\ndata: {\"status\":\"live\"}\n\n"
@@ -63,6 +64,23 @@ async def public_catalog_stream(request: Request) -> StreamingResponse:
     """Public SSE stream for the customer storefront (emits only `catalog_changed`)."""
     return StreamingResponse(
         _event_stream(request, "public", shop_id=None),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-store, no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.get("/customer-stream")
+async def customer_event_stream(
+    request: Request,
+    customer: User = Depends(require_roles(UserRole.CUSTOMER)),
+) -> StreamingResponse:
+    """Authenticated SSE stream for a customer's own order/return updates + catalog refreshes."""
+    return StreamingResponse(
+        _event_stream(request, "customer", shop_id=None, user_id=customer.id),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-store, no-cache",

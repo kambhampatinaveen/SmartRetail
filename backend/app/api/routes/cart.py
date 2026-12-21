@@ -160,6 +160,11 @@ def add_to_cart(
         )
 
     sellable = compute_sellable(product.inventory)
+    if sellable <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Product unavailable.",
+        )
     cart = _get_or_create_active_cart(db, customer.id, product.shop_id)
     existing = db.scalar(
         select(CartItem).where(

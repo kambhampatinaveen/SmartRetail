@@ -39,6 +39,8 @@ export function SettingsPage() {
     opening_hours: "",
     description: "",
     logo_url: "",
+    show_popular_this_week: true,
+    show_festival_picks: true,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -63,6 +65,8 @@ export function SettingsPage() {
         opening_hours: data.opening_hours ?? "",
         description: data.description ?? "",
         logo_url: data.logo_url ?? "",
+        show_popular_this_week: data.show_popular_this_week ?? true,
+        show_festival_picks: data.show_festival_picks ?? true,
       });
     } catch (err) {
       toast.error(extractApiError(err, "Failed to load shop profile."));
@@ -109,6 +113,8 @@ export function SettingsPage() {
         opening_hours: form.opening_hours.trim() || null,
         description: form.description.trim() || null,
         logo_url: form.logo_url || null,
+        show_popular_this_week: form.show_popular_this_week,
+        show_festival_picks: form.show_festival_picks,
       });
       setProfile(updated);
       await refreshUser();
@@ -284,6 +290,42 @@ export function SettingsPage() {
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                   />
+                </div>
+
+                <div className="sm:col-span-2 rounded-lg border p-4 space-y-3 bg-muted/20">
+                  <p className="text-sm font-medium">Storefront Smart Rows</p>
+                  <label className="flex items-center justify-between gap-3 text-sm cursor-pointer">
+                    <span>
+                      <span className="font-medium block">Popular this week</span>
+                      <span className="text-xs text-muted-foreground">
+                        Shows in-stock weekly top sellers on the customer homepage (no sales counts).
+                      </span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={form.show_popular_this_week}
+                      onChange={(e) =>
+                        setForm({ ...form, show_popular_this_week: e.target.checked })
+                      }
+                      className="h-4 w-4 accent-primary"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-3 text-sm cursor-pointer">
+                    <span>
+                      <span className="font-medium block">Festival picks</span>
+                      <span className="text-xs text-muted-foreground">
+                        Appears automatically only during an active festival&apos;s prep window.
+                      </span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={form.show_festival_picks}
+                      onChange={(e) =>
+                        setForm({ ...form, show_festival_picks: e.target.checked })
+                      }
+                      className="h-4 w-4 accent-primary"
+                    />
+                  </label>
                 </div>
               </div>
 

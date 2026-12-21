@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 
+import { useLiveEventListener } from "@/hooks/useLiveEvents";
 import { formatINR } from "@/lib/posApi";
 import { fetchCustomerOrders, formatOrderStatus } from "@/lib/shopApi";
 import type { OrderSummary } from "@/types/shop";
@@ -11,11 +12,31 @@ export function OrdersHistoryPage() {
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadOrders = useCallback(() => {
     fetchCustomerOrders(1, 30)
       .then((res) => setOrders(res.items))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
+
+  useLiveEventListener(
+    useCallback(
+      (ev) => {
+        if (
+          ev.type === "order_status_changed" ||
+          ev.type === "return_status_changed" ||
+          ev.type === "poll_refresh" ||
+          ev.type === "window_focus"
+        ) {
+          loadOrders();
+        }
+      },
+      [loadOrders]
+    )
+  );
 
   return (
     <div className="space-y-6">

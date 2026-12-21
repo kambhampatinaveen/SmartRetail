@@ -8,7 +8,7 @@ import math
 from decimal import Decimal
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -17,7 +17,7 @@ from app.api.routes.cart import (
     _get_or_create_active_cart,
     _serialize_cart,
 )
-from app.api.routes.catalog import _to_public_product, compute_sellable
+from app.api.routes.catalog import _to_public_images, _to_public_product, compute_sellable
 from app.api.routes.orders import (
     cancel_customer_order,
     checkout_order,
@@ -28,23 +28,28 @@ from app.api.routes.orders import (
 )
 from app.core.bootstrap import get_default_shop
 from app.db.session import get_db
+from app.models.analytics import AIReport, Festival, ProductFestivalTag
 from app.models.catalog import Category, Product
-from app.models.ecommerce import Cart, CartItem
+from app.models.ecommerce import Cart, CartItem, StockNotification
 from app.models.enums import CartStatus, ProductStatus, UserRole
 from app.models.inventory import Inventory
 from app.models.user import User
+from app.services.analytics_service import get_customer_analytics
+from app.services.sales_query import today_in_store_tz
 from app.schemas.multi_shop import ShopPublicDetail
 from app.schemas.shop import (
     CartItemAddRequest,
     CartItemUpdateRequest,
     CartResponse,
     CreateRazorpayPaymentResponse,
+    OrderCancelRequest,
     OrderCheckoutRequest,
     OrderDetailResponse,
     OrderListResponse,
     PublicCategoryResponse,
     PublicProductDetailResponse,
     PublicProductListResponse,
+    StockNotifyResponse,
     VerifyRazorpayPaymentRequest,
 )
 
@@ -67,6 +72,7 @@ def list_store_categories(db: Session = Depends(get_db)) -> List[PublicCategoryR
             Product.shop_id == shop.id,
             Product.is_active.is_(True),
             Product.status == ProductStatus.ACTIVE,
+            Product.is_demo.is_(False),
         )
         .group_by(Product.category_id)
         .subquery()
@@ -112,6 +118,7 @@ def list_store_products(
         Product.shop_id == shop.id,
         Product.is_active.is_(True),
         Product.status == ProductStatus.ACTIVE,
+        Product.is_demo.is_(False),
     ]
     if search and search.strip():
         pattern = f"%{search.strip()}%"
@@ -147,12 +154,12 @@ def list_store_products(
     products = db.scalars(
         select(Product)
         .outerjoin(Inventory, Inventory.product_id == Product.id)
-        .options(joinedload(Product.category), joinedload(Product.inventory))
+        .options(joinedload(Product.category), joinedload(Product.inventory), joinedload(Product.images))
         .where(*filters)
         .order_by(*order_clause)
         .offset((page - 1) * page_size)
         .limit(page_size)
-    ).all()
+    ).unique().all()
 
     return PublicProductListResponse(
         items=[_to_public_product(p) for p in products],
@@ -173,12 +180,13 @@ def get_store_product(
     shop = get_default_shop(db)
     product = db.scalar(
         select(Product)
-        .options(joinedload(Product.category), joinedload(Product.inventory))
+        .options(joinedload(Product.category), joinedload(Product.inventory), joinedload(Product.images))
         .where(
             Product.id == product_id,
             Product.shop_id == shop.id,
             Product.is_active.is_(True),
             Product.status == ProductStatus.ACTIVE,
+            Product.is_demo.is_(False),
         )
     )
     if product is None:
@@ -189,7 +197,7 @@ def get_store_product(
 
     related = db.scalars(
         select(Product)
-        .options(joinedload(Product.category), joinedload(Product.inventory))
+        .options(joinedload(Product.category), joinedload(Product.inventory), joinedload(Product.images))
         .where(
             Product.shop_id == shop.id,
             Product.category_id == product.category_id,
@@ -199,12 +207,86 @@ def get_store_product(
         )
         .order_by(Product.name.asc())
         .limit(4)
-    ).all()
+    ).unique().all()
 
     base = _to_public_product(product)
     return PublicProductDetailResponse(
         **base.model_dump(),
+        images=_to_public_images(product),
         related_products=[_to_public_product(r) for r in related],
+    )
+
+
+@router.get("/products/{product_id}/notify-me", response_model=StockNotifyResponse)
+def get_notify_me_status(
+    product_id: int,
+    customer: User = Depends(require_roles(UserRole.CUSTOMER)),
+    db: Session = Depends(get_db),
+) -> StockNotifyResponse:
+    existing = db.scalar(
+        select(StockNotification.id).where(
+            StockNotification.product_id == product_id,
+            StockNotification.customer_id == customer.id,
+            StockNotification.notified_at.is_(None),
+        )
+    )
+    requested = existing is not None
+    return StockNotifyResponse(
+        product_id=product_id,
+        notify_requested=requested,
+        message="We'll notify you" if requested else "",
+    )
+
+
+@router.post("/products/{product_id}/notify-me", response_model=StockNotifyResponse)
+def request_notify_me(
+    product_id: int,
+    customer: User = Depends(require_roles(UserRole.CUSTOMER)),
+    db: Session = Depends(get_db),
+) -> StockNotifyResponse:
+    """Save one active back-in-stock notification request per customer per product."""
+    shop = get_default_shop(db)
+    product = db.scalar(
+        select(Product)
+        .options(joinedload(Product.inventory))
+        .where(
+            Product.id == product_id,
+            Product.shop_id == shop.id,
+            Product.is_active.is_(True),
+            Product.status == ProductStatus.ACTIVE,
+        )
+    )
+    if product is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found.")
+
+    if compute_sellable(product.inventory) > 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This product is currently in stock.",
+        )
+
+    existing = db.scalar(
+        select(StockNotification).where(
+            StockNotification.product_id == product.id,
+            StockNotification.customer_id == customer.id,
+            StockNotification.notified_at.is_(None),
+        )
+    )
+    if existing is None:
+        db.add(
+            StockNotification(
+                shop_id=shop.id,
+                product_id=product.id,
+                customer_id=customer.id,
+                email=customer.email,
+            )
+        )
+        db.commit()
+
+    return StockNotifyResponse(
+        product_id=product.id,
+        notify_requested=True,
+        message="We'll notify you",
     )
 
 
@@ -241,6 +323,11 @@ def add_store_cart_item(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found.")
 
     sellable = compute_sellable(product.inventory)
+    if sellable <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Product unavailable.",
+        )
     cart = _get_or_create_active_cart(db, customer.id, shop.id)
     existing = db.scalar(
         select(CartItem).where(CartItem.cart_id == cart.id, CartItem.product_id == product.id)
@@ -347,12 +434,19 @@ def clear_store_cart(
 def store_checkout(
     payload: OrderCheckoutRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     customer: User = Depends(require_roles(UserRole.CUSTOMER)),
     db: Session = Depends(get_db),
 ) -> OrderDetailResponse:
     shop = get_default_shop(db)
     payload.shop_slug = shop.slug
-    return checkout_order(payload=payload, request=request, customer=customer, db=db)
+    return checkout_order(
+        payload=payload,
+        request=request,
+        background_tasks=background_tasks,
+        customer=customer,
+        db=db,
+    )
 
 
 @router.get("/orders", response_model=OrderListResponse)
@@ -377,11 +471,20 @@ def get_store_order(
 @router.post("/orders/{order_id}/cancel", response_model=OrderDetailResponse)
 def cancel_store_order(
     order_id: int,
+    payload: OrderCancelRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     customer: User = Depends(require_roles(UserRole.CUSTOMER)),
     db: Session = Depends(get_db),
 ) -> OrderDetailResponse:
-    return cancel_customer_order(order_id=order_id, request=request, customer=customer, db=db)
+    return cancel_customer_order(
+        order_id=order_id,
+        payload=payload,
+        request=request,
+        background_tasks=background_tasks,
+        customer=customer,
+        db=db,
+    )
 
 
 @router.post("/orders/{order_id}/create-payment", response_model=CreateRazorpayPaymentResponse)
@@ -397,7 +500,138 @@ def create_store_payment(
 def verify_store_payment(
     order_id: int,
     payload: VerifyRazorpayPaymentRequest,
+    background_tasks: BackgroundTasks,
     customer: User = Depends(require_roles(UserRole.CUSTOMER)),
     db: Session = Depends(get_db),
 ) -> OrderDetailResponse:
-    return verify_online_payment(order_id=order_id, payload=payload, customer=customer, db=db)
+    return verify_online_payment(
+        order_id=order_id,
+        payload=payload,
+        background_tasks=background_tasks,
+        customer=customer,
+        db=db,
+    )
+
+
+# --- Customer Portal Insights & Public Discovery Rows ---
+@router.get("/me/analytics")
+def get_my_customer_analytics(
+    response: Response,
+    customer: User = Depends(require_roles(UserRole.CUSTOMER)),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Strictly private spending & order insights for the logged-in customer."""
+    response.headers["Cache-Control"] = "no-store"
+    shop = get_default_shop(db)
+    return get_customer_analytics(db, shop.id, customer.id)
+
+
+@router.get("/popular-this-week")
+def get_popular_this_week(
+    response: Response,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Public row of popular available products (NO sales counts or business numbers)."""
+    response.headers["Cache-Control"] = "no-store"
+    shop = get_default_shop(db)
+    if not shop.show_popular_this_week:
+        return {"enabled": False, "items": []}
+
+    latest = db.scalar(
+        select(AIReport)
+        .where(
+            AIReport.shop_id == shop.id,
+            AIReport.agent_key == "weekly_sales",
+            AIReport.includes_demo.is_(False),
+        )
+        .order_by(AIReport.created_at.desc(), AIReport.id.desc())
+        .limit(1)
+    )
+    ordered_ids: list[int] = []
+    if latest and latest.facts_json:
+        for entry in (latest.facts_json.get("top_by_units") or []):
+            pid = entry.get("product_id")
+            if pid and int(pid) not in ordered_ids:
+                ordered_ids.append(int(pid))
+
+    items = []
+    if ordered_ids:
+        prods = db.scalars(
+            select(Product)
+            .options(joinedload(Product.category), joinedload(Product.inventory))
+            .where(
+                Product.id.in_(ordered_ids),
+                Product.shop_id == shop.id,
+                Product.is_active.is_(True),
+                Product.status == ProductStatus.ACTIVE,
+                Product.is_demo.is_(False),
+            )
+        ).all()
+        prod_map = {p.id: p for p in prods}
+        for pid in ordered_ids:
+            p = prod_map.get(pid)
+            if p and compute_sellable(p.inventory) > 0:
+                items.append(_to_public_product(p).model_dump())
+
+    return {"enabled": True, "items": items[:8]}
+
+
+@router.get("/festival-picks")
+def get_festival_picks(
+    response: Response,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Public row shown ONLY while a festival is within its prep window (NO sales counts)."""
+    response.headers["Cache-Control"] = "no-store"
+    shop = get_default_shop(db)
+    if not shop.show_festival_picks:
+        return {"enabled": False, "festival_name": None, "items": []}
+
+    today = today_in_store_tz()
+    active_fest = db.scalar(
+        select(Festival)
+        .where(
+            Festival.shop_id == shop.id,
+            Festival.is_active.is_(True),
+            Festival.start_date <= today,
+            Festival.festival_date >= today,
+        )
+        .order_by(Festival.festival_date.asc())
+        .limit(1)
+    )
+    if active_fest is None:
+        return {"enabled": True, "festival_name": None, "items": []}
+
+    # Find tagged products or categories for this festival
+    tags = db.scalars(
+        select(ProductFestivalTag).where(
+            ProductFestivalTag.shop_id == shop.id,
+            ProductFestivalTag.festival_name.ilike(active_fest.name),
+        )
+    ).all()
+    tagged_pids = {t.product_id for t in tags if t.product_id is not None}
+    tagged_cids = {t.category_id for t in tags if t.category_id is not None}
+
+    if not tagged_pids and not tagged_cids:
+        return {"enabled": True, "festival_name": active_fest.name, "items": []}
+
+    conds = []
+    if tagged_pids:
+        conds.append(Product.id.in_(list(tagged_pids)))
+    if tagged_cids:
+        conds.append(Product.category_id.in_(list(tagged_cids)))
+
+    prods = db.scalars(
+        select(Product)
+        .options(joinedload(Product.category), joinedload(Product.inventory))
+        .where(
+            Product.shop_id == shop.id,
+            Product.is_active.is_(True),
+            Product.status == ProductStatus.ACTIVE,
+            Product.is_demo.is_(False),
+            or_(*conds),
+        )
+        .order_by(Product.name.asc())
+    ).all()
+    items = [_to_public_product(p).model_dump() for p in prods if compute_sellable(p.inventory) > 0]
+    return {"enabled": True, "festival_name": active_fest.name, "items": items[:8]}

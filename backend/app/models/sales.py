@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, List, Optional
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     Enum,
@@ -86,6 +87,9 @@ class Sale(TimestampMixin, Base):
         DateTime(timezone=True), server_default=func.now(), index=True, nullable=False
     )
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean, index=True, nullable=False, default=False, server_default="false"
+    )
 
     # Relationships
     cashier: Mapped[Optional[User]] = relationship(
@@ -135,6 +139,9 @@ class SaleItem(TimestampMixin, Base):
         Numeric(12, 2), nullable=False, default=Decimal("0.00"), server_default="0"
     )
     line_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean, index=True, nullable=False, default=False, server_default="false"
+    )
 
     # Relationships
     sale: Mapped[Sale] = relationship(back_populates="items")

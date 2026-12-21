@@ -26,15 +26,16 @@ from app.core.barcode import (
     classify_barcode_enum,
     normalize_barcode,
 )
-from app.core.storage import get_storage
+from app.core.storage import MAX_PRODUCT_IMAGES, get_storage
 from app.db.session import get_db
-from app.models.catalog import CatalogBarcode, Category, Product, ProductBarcode
+from app.models.catalog import CatalogBarcode, Category, Product, ProductBarcode, ProductImage
 from app.models.enums import BarcodeType, ProductStatus, UserRole
 from app.models.user import User
 from app.schemas.product import (
     BarcodeEntryResponse,
     BarcodeLinkRequest,
     ImageUploadResponse,
+    MultiImageUploadResponse,
     ProductCreate,
     ProductListResponse,
     ProductResponse,
@@ -94,10 +95,59 @@ async def upload_product_image(
     _: User = Depends(require_roles(UserRole.EMPLOYEE, UserRole.MANAGER)),
     shop_id: int = Depends(get_current_shop_id),
 ) -> ImageUploadResponse:
-    """Upload a product image (allowed for employees and managers)."""
+    """Upload a single product image to Supabase Storage (employees and managers only)."""
     storage = get_storage()
-    image_url = await storage.save_image(file, folder=f"products/{shop_id}")
-    return ImageUploadResponse(image_url=image_url)
+    image_url, image_path = await storage.save_image_with_path(file, folder=f"products/{shop_id}")
+    return ImageUploadResponse(image_url=image_url, image_path=image_path)
+
+
+@router.post("/upload-images", response_model=MultiImageUploadResponse)
+async def upload_product_images(
+    files: list[UploadFile] = File(...),
+    _: User = Depends(require_roles(UserRole.EMPLOYEE, UserRole.MANAGER)),
+    shop_id: int = Depends(get_current_shop_id),
+) -> MultiImageUploadResponse:
+    """Batch-upload 1–3 product images to Supabase Storage; rolls back on partial failure."""
+    if not files:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please choose at least one image file.",
+        )
+    if len(files) > MAX_PRODUCT_IMAGES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"You can upload at most {MAX_PRODUCT_IMAGES} images per product.",
+        )
+
+    storage = get_storage()
+    uploaded: list[ImageUploadResponse] = []
+    try:
+        for f in files:
+            url, path = await storage.save_image_with_path(f, folder=f"products/{shop_id}")
+            uploaded.append(ImageUploadResponse(image_url=url, image_path=path))
+    except Exception:
+        for u in uploaded:
+            storage.delete_object(u.image_path)
+        raise
+    return MultiImageUploadResponse(images=uploaded)
+
+
+@router.delete("/uploaded-image", status_code=status.HTTP_200_OK)
+def delete_unsaved_uploaded_image(
+    image_path: str = Query(..., min_length=1, max_length=500),
+    _: User = Depends(require_roles(UserRole.EMPLOYEE, UserRole.MANAGER)),
+    shop_id: int = Depends(get_current_shop_id),
+) -> dict[str, str]:
+    """Delete an unsaved uploaded image scoped to the staff member's shop folder."""
+    expected_prefix = f"products/{shop_id}/"
+    cleaned = image_path.lstrip("/").replace("..", "")
+    if not cleaned.startswith(expected_prefix):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only remove uploaded images belonging to your shop.",
+        )
+    get_storage().delete_object(cleaned)
+    return {"detail": "Uploaded image removed."}
 
 
 @router.get("", response_model=ProductListResponse)
@@ -158,9 +208,21 @@ def create_product(
     shop_id: int = Depends(get_current_shop_id),
     db: Session = Depends(get_db),
 ) -> ProductResponse:
-    """Create a product (allowed for both managers and employees)."""
-    product = create_product_record(db, shop_id, actor, payload, request=request)
-    db.commit()
+    """Create a product (allowed for both managers and employees). Cleans up uploaded files on failure."""
+    new_paths = [
+        img.image_path
+        for img in (payload.images or [])
+        if img.image_path
+    ]
+    try:
+        product = create_product_record(db, shop_id, actor, payload, request=request)
+        db.commit()
+    except Exception:
+        db.rollback()
+        storage = get_storage()
+        for p in new_paths:
+            storage.delete_object(p)
+        raise
     return to_product_response(load_product_full(db, shop_id, product.id))
 
 
@@ -250,7 +312,29 @@ def update_product(
         product.price = quantize_money(updates["price"])
     if "purchase_price" in updates and updates["purchase_price"] is not None:
         product.purchase_price = quantize_money(updates["purchase_price"])
-    if "image_url" in updates:
+    removed_storage_paths: list[str] = []
+    added_storage_paths: list[str] = []
+    if "images" in updates and updates["images"] is not None:
+        new_imgs = payload.images or []
+        old_paths = {img.image_path for img in (product.images or []) if img.image_path}
+        new_paths = {img.image_path.strip() for img in new_imgs if img.image_path}
+        removed_storage_paths = [p for p in old_paths if p not in new_paths]
+        added_storage_paths = [p for p in new_paths if p not in old_paths]
+
+        # Replace ordered product_images rows
+        product.images.clear()
+        db.flush()
+        for idx, img_in in enumerate(new_imgs[:MAX_PRODUCT_IMAGES]):
+            product.images.append(
+                ProductImage(
+                    product_id=product.id,
+                    image_url=img_in.image_url.strip(),
+                    image_path=img_in.image_path.strip() if img_in.image_path else None,
+                    position=idx,
+                )
+            )
+        product.image_url = new_imgs[0].image_url.strip() if new_imgs else None
+    elif "image_url" in updates:
         product.image_url = updates["image_url"]
     if "unit" in updates and updates["unit"] is not None:
         product.unit = updates["unit"].strip() or "unit"
@@ -302,7 +386,70 @@ def update_product(
     if "min_stock" in updates:
         schedule_event(db, "inventory_changed", shop_id=shop_id, entity_id=product.id)
 
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        storage = get_storage()
+        for p in added_storage_paths:
+            storage.delete_object(p)
+        raise
+
+    # Delete removed Supabase Storage objects ONLY after DB commit succeeds
+    if removed_storage_paths:
+        storage = get_storage()
+        for p in removed_storage_paths:
+            storage.delete_object(p)
+
+    return to_product_response(load_product_full(db, shop_id, product.id))
+
+
+@router.delete("/{product_id}/images/{image_id}", response_model=ProductResponse)
+def delete_product_image(
+    product_id: int,
+    image_id: int,
+    request: Request,
+    manager: User = Depends(require_roles(UserRole.MANAGER)),
+    shop_id: int = Depends(get_current_shop_id),
+    db: Session = Depends(get_db),
+) -> ProductResponse:
+    """Remove a single product image (MANAGER ONLY), delete from Supabase, re-index positions."""
+    product = load_product_full(db, shop_id, product_id)
+    target = next((img for img in (product.images or []) if img.id == image_id), None)
+    if target is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Product image not found.",
+        )
+    removed_path = target.image_path
+    removed_url = target.image_url
+    product.images.remove(target)
+    db.flush()
+
+    remaining = sorted(product.images, key=lambda x: (x.position, x.id))
+    for idx, img in enumerate(remaining):
+        img.position = idx
+    product.image_url = remaining[0].image_url if remaining else None
+
+    log_audit(
+        db,
+        actor_id=manager.id,
+        shop_id=shop_id,
+        action="product.image_delete",
+        entity_type="product",
+        entity_id=product.id,
+        old_values={"image_id": image_id},
+        request=request,
+    )
+    schedule_event(db, "product_updated", shop_id=shop_id, entity_id=product.id)
     db.commit()
+
+    storage = get_storage()
+    if removed_path:
+        storage.delete_object(removed_path)
+    elif removed_url:
+        storage.delete_image(removed_url)
+
     return to_product_response(load_product_full(db, shop_id, product.id))
 
 

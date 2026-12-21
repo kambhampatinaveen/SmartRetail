@@ -29,6 +29,8 @@ class ShopPublicDetail(ShopPublicSummary):
     address_line2: Optional[str] = None
     pincode: str
     opening_hours: Optional[str] = None
+    show_popular_this_week: bool = True
+    show_festival_picks: bool = True
 
 
 class ShopListResponse(BaseModel):
@@ -62,6 +64,8 @@ class ShopProfileUpdateRequest(BaseModel):
     description: Optional[str] = Field(default=None, max_length=2000)
     opening_hours: Optional[str] = Field(default=None, max_length=255)
     logo_url: Optional[str] = Field(default=None, max_length=500)
+    show_popular_this_week: Optional[bool] = None
+    show_festival_picks: Optional[bool] = None
 
     _check_phone = field_validator("phone")(
         lambda v: validate_phone(v) if isinstance(v, str) else v

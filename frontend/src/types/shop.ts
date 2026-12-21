@@ -31,6 +31,8 @@ export interface PublicShopDetail extends PublicShopSummary {
   address_line2: string | null;
   pincode: string;
   opening_hours: string | null;
+  show_popular_this_week?: boolean;
+  show_festival_picks?: boolean;
 }
 
 export interface ShopProfile extends PublicShopDetail {
@@ -60,7 +62,14 @@ export interface PublicProduct {
   stock_status: StockStatus;
 }
 
+export interface PublicProductImage {
+  id: number;
+  image_url: string;
+  position: number;
+}
+
 export interface PublicProductDetail extends PublicProduct {
+  images?: PublicProductImage[];
   related_products: PublicProduct[];
 }
 
@@ -137,11 +146,43 @@ export interface OrderDetail extends OrderSummary {
   delivery_fee: string;
   shipping_address: string | null;
   notes: string | null;
+  cancel_reason?: string | null;
+  cancelled_at?: string | null;
+  delivered_at?: string | null;
   razorpay_order_id: string | null;
   payment_expires_at: string | null;
   can_cancel: boolean;
+  can_return?: boolean;
+  return_window_ends_at?: string | null;
   items: OrderItem[];
   status_history: OrderStatusEvent[];
+}
+
+export interface ReturnRequestItem {
+  id: number;
+  order_item_id: number;
+  product_id: number;
+  product_name: string;
+  quantity: number;
+  unit_price: string;
+  line_total: string;
+  is_sellable: boolean | null;
+  restocked: boolean;
+}
+
+export interface ReturnRequest {
+  id: number;
+  order_id: number;
+  order_number: string;
+  customer_name: string;
+  customer_email: string;
+  status: "REQUESTED" | "CONFIRMED" | "REJECTED";
+  reason: string;
+  rejection_reason: string | null;
+  refund_amount: string;
+  reviewed_at: string | null;
+  created_at: string;
+  items: ReturnRequestItem[];
 }
 
 export interface RazorpayOrderInfo {

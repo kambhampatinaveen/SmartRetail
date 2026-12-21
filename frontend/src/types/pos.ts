@@ -92,10 +92,35 @@ export interface ReturnSummary {
   }>;
 }
 
+export interface LatestActivityItem {
+  id: string;
+  channel: "STORE" | "ONLINE";
+  record_id: number;
+  reference_number: string;
+  timestamp: string;
+  item_count: number;
+  payment_method: string;
+  status: string;
+  total_amount: string;
+  handled_by_me: boolean;
+  customer_name?: string | null;
+  fulfillment_type?: string | null;
+}
+
 export interface EmployeeDashboardData {
   today_sales_total: string;
   today_bill_count: number;
   recent_sales: SaleSummary[];
+  date: string;
+  timezone: string;
+  my_store_sales_total: string;
+  my_store_bill_count: number;
+  online_orders_total: string;
+  online_orders_count: number;
+  items_sold_today: number;
+  combined_sales_total: string;
+  unpacked_orders_count: number;
+  latest_activity: LatestActivityItem[];
 }
 
 export interface DailyHistoryProductSummary {
@@ -127,8 +152,27 @@ export interface DailyHistoryBillRow {
   items: DailyHistoryBillItem[];
 }
 
+export interface DailyHistoryOnlineOrderRow {
+  order_id: number;
+  order_number: string;
+  placed_at: string;
+  confirmed_at: string;
+  customer_name: string;
+  fulfillment_type: string;
+  payment_method: string;
+  payment_status: string;
+  status: string;
+  gross_total: string;
+  refund_amount: string;
+  net_total: string;
+  item_count: number;
+  handled_by_me: boolean;
+  items: DailyHistoryBillItem[];
+}
+
 export interface DailyHistoryData {
   today_date: string;
+  date: string;
   timezone: string;
   total_sold_today: string;
   bill_count: number;
@@ -136,6 +180,29 @@ export interface DailyHistoryData {
   refunds_today: string;
   product_summary: DailyHistoryProductSummary[];
   bills: DailyHistoryBillRow[];
+  store: {
+    total: string;
+    bills: number;
+    items: number;
+    refunds: string;
+    rows: DailyHistoryBillRow[];
+    product_summary: DailyHistoryProductSummary[];
+  };
+  online: {
+    total: string;
+    orders: number;
+    items: number;
+    refunds: string;
+    rows: DailyHistoryOnlineOrderRow[];
+    product_summary: DailyHistoryProductSummary[];
+  };
+  combined: {
+    total: string;
+    count: number;
+    items: number;
+    refunds: string;
+    product_summary: DailyHistoryProductSummary[];
+  };
 }
 
 export interface ScanImageResult {

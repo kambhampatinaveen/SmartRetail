@@ -21,7 +21,7 @@ from typing import Any, Literal
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 
-EventChannel = Literal["staff", "public"]
+EventChannel = Literal["staff", "public", "customer"]
 
 PUBLIC_EVENT_TYPES = {
     "product_created",
@@ -51,6 +51,7 @@ class _Subscriber:
     queue: asyncio.Queue[BroadcastEvent]
     channel: EventChannel
     shop_id: int | None
+    user_id: int | None = None
 
 
 class EventBus:
@@ -65,6 +66,7 @@ class EventBus:
         channel: EventChannel,
         *,
         shop_id: int | None = None,
+        user_id: int | None = None,
     ) -> _Subscriber:
         loop = asyncio.get_running_loop()
         sub = _Subscriber(
@@ -72,6 +74,7 @@ class EventBus:
             queue=asyncio.Queue(maxsize=100),
             channel=channel,
             shop_id=shop_id,
+            user_id=user_id,
         )
         with self._lock:
             self._subscribers.append(sub)
@@ -89,8 +92,9 @@ class EventBus:
         shop_id: int | None = None,
         entity_id: int | None = None,
         extra: dict[str, Any] | None = None,
+        customer_id: int | None = None,
     ) -> None:
-        """Broadcast an event to all matching staff subscribers (and public if catalog-related)."""
+        """Broadcast an event to matching staff, public, and optional customer subscribers."""
         body: dict[str, Any] = {}
         if entity_id is not None:
             body["id"] = entity_id
@@ -114,6 +118,11 @@ class EventBus:
                 self._enqueue_threadsafe(sub, staff_ev)
             elif sub.channel == "public" and public_ev is not None:
                 self._enqueue_threadsafe(sub, public_ev)
+            elif sub.channel == "customer":
+                if public_ev is not None:
+                    self._enqueue_threadsafe(sub, public_ev)
+                elif customer_id is not None and sub.user_id == customer_id:
+                    self._enqueue_threadsafe(sub, staff_ev)
 
     @staticmethod
     def _enqueue_threadsafe(sub: _Subscriber, ev: BroadcastEvent) -> None:
@@ -151,8 +160,14 @@ def _ensure_session_hooks() -> None:
         pending = session.info.pop(_PENDING_EVENTS_KEY, None)
         if not pending:
             return
-        for ev_type, shop_id, entity_id, extra in pending:
-            event_bus.publish(ev_type, shop_id=shop_id, entity_id=entity_id, extra=extra)
+        for ev_type, shop_id, entity_id, extra, customer_id in pending:
+            event_bus.publish(
+                ev_type,
+                shop_id=shop_id,
+                entity_id=entity_id,
+                extra=extra,
+                customer_id=customer_id,
+            )
 
     @event.listens_for(Session, "after_rollback")
     def _clear_pending_events(session: Session) -> None:
@@ -168,18 +183,19 @@ def schedule_event(
     shop_id: int | None = None,
     entity_id: int | None = None,
     extra: dict[str, Any] | None = None,
+    customer_id: int | None = None,
 ) -> None:
     """Queue an event to be published ONLY after the current transaction commits.
 
     Deduplicates identical (event_type, shop_id, entity_id) tuples inside a single tx.
     """
     _ensure_session_hooks()
-    pending: list[tuple[str, int | None, int | None, dict[str, Any] | None]] = db.info.setdefault(
-        _PENDING_EVENTS_KEY, []
+    pending: list[tuple[str, int | None, int | None, dict[str, Any] | None, int | None]] = (
+        db.info.setdefault(_PENDING_EVENTS_KEY, [])
     )
     key = (event_type, shop_id, entity_id)
     if not any((p[0], p[1], p[2]) == key for p in pending):
-        pending.append((event_type, shop_id, entity_id, extra))
+        pending.append((event_type, shop_id, entity_id, extra, customer_id))
 
 
 def publish_after_commit(
@@ -189,6 +205,14 @@ def publish_after_commit(
     shop_id: int | None = None,
     entity_id: int | None = None,
     extra: dict[str, Any] | None = None,
+    customer_id: int | None = None,
 ) -> None:
     """Alias for `schedule_event` for readability in routes and services."""
-    schedule_event(db, event_type, shop_id=shop_id, entity_id=entity_id, extra=extra)
+    schedule_event(
+        db,
+        event_type,
+        shop_id=shop_id,
+        entity_id=entity_id,
+        extra=extra,
+        customer_id=customer_id,
+    )

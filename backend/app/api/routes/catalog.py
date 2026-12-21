@@ -14,6 +14,7 @@ from app.models.inventory import Inventory
 from app.schemas.shop import (
     PublicCategoryResponse,
     PublicProductDetailResponse,
+    PublicProductImageResponse,
     PublicProductListResponse,
     PublicProductResponse,
     StockStatus,
@@ -32,16 +33,28 @@ def compute_sellable(inventory: Inventory | None) -> int:
     return max(0, inventory.available_quantity - inventory.reserved_quantity)
 
 
+def effective_reorder_level(product: Product) -> int:
+    """Return reorder level: inventory.reorder_point -> product.min_stock -> default 5."""
+    inv = product.inventory
+    if inv is not None and inv.reorder_point and inv.reorder_point > 0:
+        return int(inv.reorder_point)
+    if product.min_stock and product.min_stock > 0:
+        return int(product.min_stock)
+    return 5
+
+
 def compute_stock_status(product: Product) -> StockStatus:
     sellable = compute_sellable(product.inventory)
     if sellable <= 0:
         return "out_of_stock"
-    if sellable <= product.min_stock:
+    if sellable <= effective_reorder_level(product):
         return "low_stock"
     return "in_stock"
 
 
 def _to_public_product(product: Product) -> PublicProductResponse:
+    ordered_imgs = sorted((product.images or []), key=lambda x: (x.position, x.id))
+    main_url = ordered_imgs[0].image_url if ordered_imgs else product.image_url
     return PublicProductResponse(
         id=product.id,
         name=product.name,
@@ -50,9 +63,21 @@ def _to_public_product(product: Product) -> PublicProductResponse:
         description=product.description,
         price=_q(product.price),
         unit=product.unit,
-        image_url=product.image_url,
+        image_url=main_url,
         stock_status=compute_stock_status(product),
     )
+
+
+def _to_public_images(product: Product) -> List[PublicProductImageResponse]:
+    ordered_imgs = sorted((product.images or []), key=lambda x: (x.position, x.id))
+    if ordered_imgs:
+        return [
+            PublicProductImageResponse(id=img.id, image_url=img.image_url, position=img.position)
+            for img in ordered_imgs[:3]
+        ]
+    if product.image_url:
+        return [PublicProductImageResponse(id=0, image_url=product.image_url, position=0)]
+    return []
 
 
 @router.get("/categories", response_model=List[PublicCategoryResponse])
@@ -67,6 +92,7 @@ def list_public_categories(
             Product.shop_id == shop.id,
             Product.is_active.is_(True),
             Product.status == ProductStatus.ACTIVE,
+            Product.is_demo.is_(False),
         )
         .group_by(Product.category_id)
         .subquery()
@@ -111,6 +137,7 @@ def list_public_products(
         Product.shop_id == shop.id,
         Product.is_active.is_(True),
         Product.status == ProductStatus.ACTIVE,
+        Product.is_demo.is_(False),
     ]
     if search and search.strip():
         pattern = f"%{search.strip()}%"
@@ -144,12 +171,12 @@ def list_public_products(
     products = db.scalars(
         select(Product)
         .outerjoin(Inventory, Inventory.product_id == Product.id)
-        .options(joinedload(Product.category), joinedload(Product.inventory))
+        .options(joinedload(Product.category), joinedload(Product.inventory), joinedload(Product.images))
         .where(*filters)
         .order_by(*order_clause)
         .offset((page - 1) * page_size)
         .limit(page_size)
-    ).all()
+    ).unique().all()
 
     return PublicProductListResponse(
         items=[_to_public_product(p) for p in products],
@@ -169,12 +196,13 @@ def get_public_product(
     shop = get_default_shop(db)
     product = db.scalar(
         select(Product)
-        .options(joinedload(Product.category), joinedload(Product.inventory))
+        .options(joinedload(Product.category), joinedload(Product.inventory), joinedload(Product.images))
         .where(
             Product.id == product_id,
             Product.shop_id == shop.id,
             Product.is_active.is_(True),
             Product.status == ProductStatus.ACTIVE,
+            Product.is_demo.is_(False),
         )
     )
     if product is None:
@@ -185,20 +213,22 @@ def get_public_product(
 
     related = db.scalars(
         select(Product)
-        .options(joinedload(Product.category), joinedload(Product.inventory))
+        .options(joinedload(Product.category), joinedload(Product.inventory), joinedload(Product.images))
         .where(
             Product.shop_id == shop.id,
             Product.category_id == product.category_id,
             Product.id != product.id,
             Product.is_active.is_(True),
             Product.status == ProductStatus.ACTIVE,
+            Product.is_demo.is_(False),
         )
         .order_by(Product.name.asc())
         .limit(4)
-    ).all()
+    ).unique().all()
 
     base = _to_public_product(product)
     return PublicProductDetailResponse(
         **base.model_dump(),
+        images=_to_public_images(product),
         related_products=[_to_public_product(r) for r in related],
     )

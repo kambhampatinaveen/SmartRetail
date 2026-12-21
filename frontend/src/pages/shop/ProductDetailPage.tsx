@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Minus, Plus, ShoppingBag } from "lucide-react";
+import { ArrowLeft, Bell, ChevronLeft, ChevronRight, Minus, Package, Plus, ShoppingBag } from "lucide-react";
+import { toast } from "sonner";
 
 import { ProductCard } from "@/components/shop/ProductCard";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { useLiveEventListener } from "@/hooks/useLiveEvents";
+import { extractApiError } from "@/lib/api";
 import { resolveMediaUrl } from "@/lib/managerApi";
 import { formatINR } from "@/lib/posApi";
-import { fetchPublicProduct, stockBadgeMeta } from "@/lib/shopApi";
+import {
+  fetchNotifyMeStatus,
+  fetchPublicProduct,
+  requestNotifyMe,
+  stockBadgeMeta,
+} from "@/lib/shopApi";
 import type { PublicProductDetail } from "@/types/shop";
 
 export function ProductDetailPage() {
@@ -21,9 +28,12 @@ export function ProductDetailPage() {
   const isStaff = isAuthenticated && user && (user.role === "manager" || user.role === "employee");
 
   const [product, setProduct] = useState<PublicProductDetail | null>(null);
+  const [selectedIdx, setSelectedIdx] = useState(0);
   const [qty, setQty] = useState(1);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
+  const [notifyRequested, setNotifyRequested] = useState(false);
+  const [notifying, setNotifying] = useState(false);
 
   const loadDetail = useCallback(() => {
     const productId = Number(id);
@@ -40,8 +50,19 @@ export function ProductDetailPage() {
 
   useEffect(() => {
     setQty(1);
+    setSelectedIdx(0);
+    setNotifyRequested(false);
     loadDetail();
   }, [loadDetail]);
+
+  useEffect(() => {
+    const productId = Number(id);
+    if (!productId || !isAuthenticated || user?.role !== "customer") return;
+    if (product?.stock_status !== "out_of_stock") return;
+    fetchNotifyMeStatus(productId)
+      .then(setNotifyRequested)
+      .catch(() => {});
+  }, [id, isAuthenticated, user?.role, product?.stock_status]);
 
   useLiveEventListener(
     useCallback(() => {
@@ -65,7 +86,13 @@ export function ProductDetailPage() {
   }
 
   const badge = stockBadgeMeta(product.stock_status);
-  const imgUrl = resolveMediaUrl(product.image_url);
+  const gallery =
+    product.images && product.images.length > 0
+      ? product.images.map((i) => i.image_url)
+      : product.image_url
+        ? [product.image_url]
+        : [];
+  const activeUrl = gallery[selectedIdx] ? resolveMediaUrl(gallery[selectedIdx]) : null;
   const outOfStock = product.stock_status === "out_of_stock";
 
   const handleAdd = async () => {
@@ -79,6 +106,23 @@ export function ProductDetailPage() {
     if (ok) openDrawer();
   };
 
+  const handleNotifyMe = async () => {
+    if (!isAuthenticated || user?.role !== "customer") {
+      navigate(`/login?next=${encodeURIComponent(location.pathname)}`);
+      return;
+    }
+    setNotifying(true);
+    try {
+      const res = await requestNotifyMe(product.id);
+      setNotifyRequested(res.notify_requested);
+      toast.success(res.message || "We'll notify you when this product is back.");
+    } catch (err) {
+      toast.error(extractApiError(err, "Could not save notification request."));
+    } finally {
+      setNotifying(false);
+    }
+  };
+
   return (
     <div className="space-y-12">
       <Link
@@ -89,22 +133,93 @@ export function ProductDetailPage() {
         Back to Catalog
       </Link>
 
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-2 items-start">
-        <div className="aspect-square w-full overflow-hidden border border-[var(--kv-hairline)] bg-[var(--kv-wash)]">
-          {imgUrl ? (
-            <img
-              src={imgUrl}
-              alt={product.name}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center kv-mono text-sm text-[var(--kv-muted-2)]">
-              {product.category_name}
+      <div className="grid grid-cols-1 gap-6 lg:gap-10 md:grid-cols-[minmax(0,420px)_1fr] items-start">
+        <div className="w-full md:max-w-[420px] space-y-3 mx-auto md:mx-0">
+          <div className="relative aspect-square w-full overflow-hidden border border-[var(--kv-hairline)] bg-white flex items-center justify-center">
+            {activeUrl ? (
+              <img
+                src={activeUrl}
+                alt={product.name}
+                className="h-full w-full object-contain"
+              />
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center gap-3 text-[var(--kv-muted-2)]">
+                <Package className="h-14 w-14 opacity-40" />
+                <span className="kv-mono text-xs">{product.category_name}</span>
+              </div>
+            )}
+
+            {gallery.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous image"
+                  onClick={() => setSelectedIdx((i) => (i - 1 + gallery.length) % gallery.length)}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--kv-hairline)] bg-white/90 text-[var(--kv-ink)] shadow-sm hover:border-[var(--kv-cobalt)] hover:text-[var(--kv-cobalt)] transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next image"
+                  onClick={() => setSelectedIdx((i) => (i + 1) % gallery.length)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--kv-hairline)] bg-white/90 text-[var(--kv-ink)] shadow-sm hover:border-[var(--kv-cobalt)] hover:text-[var(--kv-cobalt)] transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+                <div
+                  className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-white/90 border border-[var(--kv-hairline)] px-2.5 py-1 shadow-xs"
+                  aria-label="Image indicators"
+                >
+                  {gallery.map((_, idx) => (
+                    <button
+                      key={`dot-${idx}`}
+                      type="button"
+                      aria-label={`Go to image ${idx + 1}`}
+                      onClick={() => setSelectedIdx(idx)}
+                      className={`h-2 w-2 rounded-full transition-colors cursor-pointer ${
+                        idx === selectedIdx
+                          ? "bg-[var(--kv-cobalt)]"
+                          : "bg-[var(--kv-hairline)] hover:bg-[var(--kv-muted-2)]"
+                      }`}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+          {gallery.length > 1 && (
+            <div className="flex items-center gap-2.5">
+              {gallery.map((url, idx) => {
+                const thumb = resolveMediaUrl(url);
+                const active = idx === selectedIdx;
+                return (
+                  <button
+                    key={`${url}-${idx}`}
+                    type="button"
+                    onClick={() => setSelectedIdx(idx)}
+                    aria-label={`View image ${idx + 1}`}
+                    className={`h-16 w-16 overflow-hidden border transition-colors cursor-pointer bg-white p-0.5 ${
+                      active
+                        ? "border-[var(--kv-cobalt)] ring-2 ring-[var(--kv-cobalt)]/25"
+                        : "border-[var(--kv-hairline)] opacity-75 hover:opacity-100"
+                    }`}
+                  >
+                    {thumb && (
+                      <img
+                        src={thumb}
+                        alt={`${product.name} thumbnail ${idx + 1}`}
+                        className="h-full w-full object-contain"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
 
-        <div className="space-y-5 md:pt-4">
+        <div className="space-y-4 md:pt-1">
           <div className="flex items-center gap-3">
             <span className="kv-mono text-[11px] text-[var(--kv-muted-2)]">
               {product.category_name}
@@ -161,11 +276,27 @@ export function ProductDetailPage() {
                 type="button"
                 disabled={outOfStock || adding}
                 onClick={() => void handleAdd()}
-                className="kv-btn-primary !px-8 !py-3 flex-1 sm:flex-none"
+                className="kv-btn-primary !px-8 !py-3 flex-1 sm:flex-none disabled:opacity-50"
               >
                 <ShoppingBag className="h-4 w-4" />
-                {outOfStock ? "Out of Stock" : adding ? "Adding..." : "Add to Cart"}
+                {outOfStock ? "Product unavailable" : adding ? "Adding..." : "Add to Cart"}
               </button>
+
+              {outOfStock && (
+                <button
+                  type="button"
+                  disabled={notifyRequested || notifying}
+                  onClick={() => void handleNotifyMe()}
+                  className="kv-btn-secondary !px-6 !py-3 inline-flex items-center gap-2"
+                >
+                  <Bell className="h-4 w-4" />
+                  {notifyRequested
+                    ? "We'll notify you"
+                    : notifying
+                      ? "Saving..."
+                      : "Notify me"}
+                </button>
+              )}
             </div>
           )}
         </div>

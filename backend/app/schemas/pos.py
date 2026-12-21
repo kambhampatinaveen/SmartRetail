@@ -173,12 +173,40 @@ class ReturnResponse(BaseModel):
     items: List[ReturnLineSummary]
 
 
+class LatestActivityItem(BaseModel):
+    """Unified STORE or ONLINE activity entry for the employee Overview feed."""
+
+    id: str
+    channel: str  # "STORE" or "ONLINE"
+    record_id: int
+    reference_number: str
+    timestamp: datetime
+    item_count: int
+    payment_method: str
+    status: str
+    total_amount: Decimal
+    handled_by_me: bool = False
+    customer_name: Optional[str] = None
+    fulfillment_type: Optional[str] = None
+
+
 class EmployeeDashboardResponse(BaseModel):
-    """Today's sales stats and recent bills for the employee dashboard."""
+    """Today's store + online sales stats and mixed latest activity for Overview."""
 
     today_sales_total: Decimal
     today_bill_count: int
     recent_sales: List[SaleSummaryResponse]
+    # Extended unified fields
+    date: date
+    timezone: str
+    my_store_sales_total: Decimal
+    my_store_bill_count: int
+    online_orders_total: Decimal
+    online_orders_count: int
+    items_sold_today: int
+    combined_sales_total: Decimal
+    unpacked_orders_count: int
+    latest_activity: List[LatestActivityItem]
 
 
 class DailyHistoryProductSummary(BaseModel):
@@ -216,10 +244,57 @@ class DailyHistoryBillRow(BaseModel):
     items: List[DailyHistoryBillItem]
 
 
+class DailyHistoryOnlineOrderRow(BaseModel):
+    """One confirmed online order for today (store-wide)."""
+
+    order_id: int
+    order_number: str
+    placed_at: datetime
+    confirmed_at: datetime
+    customer_name: str
+    fulfillment_type: str
+    payment_method: str
+    payment_status: str
+    status: str
+    gross_total: Decimal
+    refund_amount: Decimal
+    net_total: Decimal
+    item_count: int
+    handled_by_me: bool
+    items: List[DailyHistoryBillItem]
+
+
+class DailyHistoryStoreSection(BaseModel):
+    total: Decimal
+    bills: int
+    items: int
+    refunds: Decimal
+    rows: List[DailyHistoryBillRow]
+    product_summary: List[DailyHistoryProductSummary]
+
+
+class DailyHistoryOnlineSection(BaseModel):
+    total: Decimal
+    orders: int
+    items: int
+    refunds: Decimal
+    rows: List[DailyHistoryOnlineOrderRow]
+    product_summary: List[DailyHistoryProductSummary]
+
+
+class DailyHistoryCombinedSection(BaseModel):
+    total: Decimal
+    count: int
+    items: int
+    refunds: Decimal
+    product_summary: List[DailyHistoryProductSummary]
+
+
 class DailyHistoryResponse(BaseModel):
-    """Server-computed 'today' sales history for the logged-in employee."""
+    """Server-computed 'today' sales history for the employee (my POS + all online)."""
 
     today_date: date
+    date: date
     timezone: str
     total_sold_today: Decimal
     bill_count: int
@@ -227,6 +302,9 @@ class DailyHistoryResponse(BaseModel):
     refunds_today: Decimal
     product_summary: List[DailyHistoryProductSummary]
     bills: List[DailyHistoryBillRow]
+    store: DailyHistoryStoreSection
+    online: DailyHistoryOnlineSection
+    combined: DailyHistoryCombinedSection
 
 
 class ScanImageCode(BaseModel):

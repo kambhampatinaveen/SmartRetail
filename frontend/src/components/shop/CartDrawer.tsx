@@ -59,12 +59,12 @@ export function CartDrawer() {
                     item.exceeds_stock ? "bg-[var(--kv-wash)]/60 p-2" : ""
                   }`}
                 >
-                  <div className="h-16 w-16 shrink-0 overflow-hidden border border-[var(--kv-hairline)] bg-[var(--kv-wash)]">
+                  <div className="h-16 w-16 shrink-0 overflow-hidden border border-[var(--kv-hairline)] bg-white p-0.5 flex items-center justify-center">
                     {imgUrl && (
                       <img
                         src={imgUrl}
                         alt={item.product_name}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-contain"
                       />
                     )}
                   </div>

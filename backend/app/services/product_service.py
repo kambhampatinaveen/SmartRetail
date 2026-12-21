@@ -25,6 +25,7 @@ from app.models.catalog import (
     Category,
     Product,
     ProductBarcode,
+    ProductImage,
 )
 from app.models.enums import BarcodeType, ProductStatus, StockMovementType
 from app.models.inventory import Inventory, InventoryBatch, StockMovement
@@ -90,6 +91,22 @@ def to_product_response(product: Product) -> ProductResponse:
         for b in (product.barcodes or [])
     ]
 
+    images_list = [
+        {
+            "id": img.id,
+            "product_id": img.product_id,
+            "image_url": img.image_url,
+            "image_path": img.image_path,
+            "position": img.position,
+            "created_at": img.created_at,
+        }
+        for img in sorted(
+            (product.images or []),
+            key=lambda x: (x.position, x.id),
+        )
+    ]
+    main_image_url = images_list[0]["image_url"] if images_list else product.image_url
+
     return ProductResponse(
         id=product.id,
         name=product.name,
@@ -104,7 +121,8 @@ def to_product_response(product: Product) -> ProductResponse:
         purchase_price=purchase_price,
         margin_amount=margin_amount,
         margin_percent=margin_percent,
-        image_url=product.image_url,
+        image_url=main_image_url,
+        images=images_list,
         unit=product.unit,
         min_stock=product.min_stock,
         available_quantity=available,
@@ -129,6 +147,7 @@ def load_product_full(db: Session, shop_id: int, product_id: int) -> Product:
             joinedload(Product.inventory),
             joinedload(Product.created_by),
             joinedload(Product.barcodes),
+            joinedload(Product.images),
         )
         .where(Product.id == product_id, Product.shop_id == shop_id)
     ).unique().first()
@@ -377,6 +396,13 @@ def create_product_record(
         if cat_entry is None:
             catalog_product_id = None
 
+    images_payload = payload.images
+    main_img = (
+        images_payload[0].image_url
+        if images_payload
+        else (payload.image_url.strip() if payload.image_url and payload.image_url.strip() else None)
+    )
+
     product = Product(
         shop_id=shop_id,
         name=payload.name,
@@ -387,7 +413,7 @@ def create_product_record(
         description=payload.description,
         price=quantize_money(payload.price),
         purchase_price=quantize_money(payload.purchase_price),
-        image_url=payload.image_url,
+        image_url=main_img,
         unit=payload.unit.strip() or "unit",
         min_stock=payload.min_stock,
         is_active=payload.is_active,
@@ -396,6 +422,27 @@ def create_product_record(
     )
     db.add(product)
     db.flush()
+
+    # Save 0–3 product_images in explicit order (position 0 = main image)
+    if images_payload is not None:
+        for idx, img_in in enumerate(images_payload[:3]):
+            db.add(
+                ProductImage(
+                    product_id=product.id,
+                    image_url=img_in.image_url.strip(),
+                    image_path=img_in.image_path.strip() if img_in.image_path else None,
+                    position=idx,
+                )
+            )
+    elif main_img:
+        db.add(
+            ProductImage(
+                product_id=product.id,
+                image_url=main_img,
+                image_path=None,
+                position=0,
+            )
+        )
 
     # Copy all barcodes into product_barcodes (primary + any linked catalog_barcodes)
     added_pb: set[str] = set()

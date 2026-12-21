@@ -1,17 +1,20 @@
 from decimal import Decimal
 import json
 from functools import lru_cache
+from pathlib import Path
 from typing import List, Optional
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables and .env."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(_BACKEND_ENV_FILE),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
@@ -61,10 +64,40 @@ class Settings(BaseSettings):
     BARCODE_LOOKUP_TIMEOUT_SECONDS: float = 3.0
     CATALOG_IMPORT_MAX_BYTES: int = 20 * 1024 * 1024  # 20 MB
 
+    # Advisory AI / LLM narrative settings (keys stay in .env only; never exposed to frontend)
+    LLM_PROVIDER: str = "none"  # granite | anthropic | none
+    LLM_TIMEOUT_SECONDS: float = 12.0
+    WATSONX_API_KEY: Optional[str] = None
+    WATSONX_PROJECT_ID: Optional[str] = None
+    WATSONX_URL: str = "https://us-south.ml.cloud.ibm.com"
+    WATSONX_MODEL_ID: str = "ibm/granite-3-8b-instruct"
+    ANTHROPIC_API_KEY: Optional[str] = None
+    ANTHROPIC_MODEL: str = "claude-3-5-sonnet-latest"
+
     # Razorpay TEST mode credentials (loaded from .env only; never hardcode secrets)
     RAZORPAY_KEY_ID: Optional[str] = None
     RAZORPAY_KEY_SECRET: Optional[str] = None
     RAZORPAY_WEBHOOK_SECRET: Optional[str] = None
+
+    # Google OAuth 2.0 (customers only; secret never exposed to frontend)
+    GOOGLE_CLIENT_ID: Optional[str] = None
+    GOOGLE_CLIENT_SECRET: Optional[str] = None
+    GOOGLE_JAVASCRIPT_ORIGIN: str = "http://localhost:5173"
+    GOOGLE_REDIRECT_URI: str = "http://127.0.0.1:8001/api/auth/google/callback"
+
+    # SMTP Email Notifications (App Password stays in .env only; never logged or exposed)
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: Optional[str] = None
+    SMTP_APP_PASSWORD: Optional[str] = None
+    MAIL_FROM_NAME: str = "Sai SmartRetail"
+
+    # Supabase Storage for product images (secret key stays on backend only; DB remains Aiven PostgreSQL)
+    SUPABASE_URL: Optional[str] = None
+    SUPABASE_SECRET_KEY: Optional[str] = None
+    SUPABASE_SERVICE_ROLE_KEY: Optional[str] = None  # optional legacy alias
+    SUPABASE_BUCKET: str = "product-images"
+    SUPABASE_STORAGE_BUCKET: Optional[str] = None  # optional legacy alias
 
     @field_validator("BACKEND_CORS_ORIGINS", mode="before")
     @classmethod

@@ -280,7 +280,7 @@ def test_employee_daily_history_ist_midnight_and_old_returns(
         db_session, shop.id, emp, now=datetime(2026, 12, 19, 0, 1, tzinfo=tz)
     )
     assert next_day.bill_count == 0
-    assert next_day.total_sold_today == Decimal("0.00")
+    assert next_day.store.total == Decimal("0.00")
 
     # Client cannot pass a past date to GET /api/pos/daily-history (ignored!)
     api_resp = client.get("/api/pos/daily-history?date=2026-12-18&from=2026-12-18", headers=emp_headers)

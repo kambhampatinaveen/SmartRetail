@@ -12,13 +12,38 @@ import {
   ShoppingBag,
   Store,
 } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { toast } from "sonner";
 
+import { CHART_COLORS, ChartCard } from "@/components/shared/ChartCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useLiveEventListener } from "@/hooks/useLiveEvents";
+import {
+  fetchPaymentSplit,
+  fetchSalesTrend,
+  fetchTopProducts,
+  formatINR,
+  type PaymentSplitResponse,
+  type ProductAnalyticsItem,
+  type SalesTrendResponse,
+} from "@/lib/analyticsApi";
 import { extractApiError } from "@/lib/api";
 import {
   downloadSalesHistoryCsv,
@@ -61,19 +86,30 @@ export function SalesHistoryPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [trend, setTrend] = useState<SalesTrendResponse | null>(null);
+  const [paySplit, setPaySplit] = useState<PaymentSplitResponse | null>(null);
+  const [chartTop, setChartTop] = useState<ProductAnalyticsItem[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetchSalesHistory({
-        from: fromDate,
-        to: toDate,
-        channel,
-        search: search.trim() || undefined,
-        page,
-        page_size: 20,
-      });
+      const [res, tr, ps, tp] = await Promise.all([
+        fetchSalesHistory({
+          from: fromDate,
+          to: toDate,
+          channel,
+          search: search.trim() || undefined,
+          page,
+          page_size: 20,
+        }),
+        fetchSalesTrend({ range: "custom", from: fromDate, to: toDate }).catch(() => null),
+        fetchPaymentSplit({ range: "custom", from: fromDate, to: toDate }).catch(() => null),
+        fetchTopProducts({ range: "custom", from: fromDate, to: toDate, limit: 6 }).catch(() => null),
+      ]);
       setData(res);
+      setTrend(tr);
+      setPaySplit(ps);
+      setChartTop(tp?.items ?? []);
     } catch (err) {
       toast.error(extractApiError(err, "Failed to load sales history."));
     } finally {
@@ -322,6 +358,117 @@ export function SalesHistoryPage() {
               <p className="text-xs text-muted-foreground">Subtracted from totals</p>
             </CardContent>
           </Card>
+        </div>
+      )}
+
+      {/* Charts following selected date range */}
+      {summary && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <ChartCard
+            className="lg:col-span-5"
+            title="Trend (Store vs Online)"
+            loading={loading}
+            empty={!trend || trend.points.every((p) => p.total === 0)}
+            pngFilename="sales-history-trend"
+            csvFilename="sales-history-trend"
+            csvRows={trend?.points as unknown as Array<Record<string, unknown>>}
+          >
+            <div className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trend?.points ?? []}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => `₹${v >= 1000 ? `${Math.round(v / 1000)}k` : v}`} />
+                  <Tooltip formatter={(val) => formatINR(Number(val))} />
+                  <Area type="monotone" dataKey="store" name="Store" stackId="1" stroke={CHART_COLORS.accent} fill={CHART_COLORS.accent} fillOpacity={0.25} />
+                  <Area type="monotone" dataKey="online" name="Online" stackId="1" stroke={CHART_COLORS.slate} fill={CHART_COLORS.slate} fillOpacity={0.18} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartCard>
+
+          <ChartCard
+            className="lg:col-span-3"
+            title="Channel Split"
+            description="Click slice to filter"
+            loading={loading}
+            empty={Number(summary.total_sales_amount) <= 0}
+            pngFilename="channel-split"
+          >
+            <div className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={[
+                      { name: "Store", key: "store", value: Number(summary.store_sales_amount) },
+                      { name: "Online", key: "online", value: Number(summary.online_sales_amount) },
+                    ].filter((d) => d.value > 0)}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={40}
+                    outerRadius={66}
+                    onClick={(entry) => {
+                      const next = entry?.key as "store" | "online" | undefined;
+                      if (next) {
+                        setChannel(channel === next ? "all" : next);
+                        setPage(1);
+                      }
+                    }}
+                    className="cursor-pointer"
+                  >
+                    <Cell fill={CHART_COLORS.accent} />
+                    <Cell fill={CHART_COLORS.slate} />
+                  </Pie>
+                  <Tooltip formatter={(val) => formatINR(Number(val))} />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartCard>
+
+          <ChartCard
+            className="lg:col-span-4"
+            title="Payment Methods"
+            loading={loading}
+            empty={!paySplit || paySplit.items.length === 0}
+            pngFilename="payment-methods"
+          >
+            <div className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={paySplit?.items ?? []}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="method" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => `₹${v >= 1000 ? `${Math.round(v / 1000)}k` : v}`} />
+                  <Tooltip formatter={(val) => formatINR(Number(val))} />
+                  <Bar dataKey="sales" fill={CHART_COLORS.slate} radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartCard>
+
+          {chartTop.length > 0 && (
+            <ChartCard
+              className="lg:col-span-12"
+              title="Top Products in Selected Range"
+              loading={loading}
+              empty={chartTop.length === 0}
+              csvFilename="sales-history-top-products"
+              csvRows={chartTop as unknown as Array<Record<string, unknown>>}
+              pngFilename="sales-history-top-products"
+            >
+              <div className="h-44">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartTop}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="product_name" tick={{ fontSize: 10 }} />
+                    <YAxis tick={{ fontSize: 10 }} />
+                    <Tooltip formatter={(val) => formatINR(Number(val))} />
+                    <Bar dataKey="revenue" name="Revenue" fill={CHART_COLORS.accent} radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </ChartCard>
+          )}
         </div>
       )}
 

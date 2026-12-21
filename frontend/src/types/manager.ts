@@ -31,6 +31,15 @@ export interface BarcodeEntry {
   is_internal?: boolean;
 }
 
+export interface ProductImageItem {
+  id?: number;
+  product_id?: number;
+  image_url: string;
+  image_path?: string | null;
+  position: number;
+  created_at?: string;
+}
+
 export interface Product {
   id: number;
   name: string;
@@ -46,6 +55,7 @@ export interface Product {
   margin_amount: string;
   margin_percent: string;
   image_url: string | null;
+  images?: ProductImageItem[];
   unit: string;
   min_stock: number;
   available_quantity: number;
@@ -169,7 +179,10 @@ export type AlertType =
   | "expired"
   | "overstock"
   | "anomaly"
-  | "system";
+  | "system"
+  | "weekly_report"
+  | "festival_alert"
+  | "stock_plan_due";
 
 export interface NotificationItem {
   id: number;

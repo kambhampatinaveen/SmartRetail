@@ -1,34 +1,53 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { useLiveEventListener } from "@/hooks/useLiveEvents";
 import { extractApiError } from "@/lib/api";
 import { formatINR } from "@/lib/posApi";
 import {
   cancelCustomerOrder,
+  createCustomerReturnRequest,
   fetchCustomerOrder,
+  fetchCustomerOrderReturns,
   formatOrderStatus,
 } from "@/lib/shopApi";
-import type { OrderDetail, OrderStatus } from "@/types/shop";
+import type { OrderDetail, OrderStatus, ReturnRequest } from "@/types/shop";
 
 export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const ordersPath = "/shop/orders";
   const [order, setOrder] = useState<OrderDetail | null>(null);
+  const [returns, setReturns] = useState<ReturnRequest[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Cancel modal
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
 
-  const loadOrder = useCallback(async () => {
+  // Return modal
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnQty, setReturnQty] = useState<Record<number, number>>({});
+  const [returnReason, setReturnReason] = useState("");
+  const [submittingReturn, setSubmittingReturn] = useState(false);
+
+  const loadOrder = useCallback(async (silent = false) => {
     const orderId = Number(id);
     if (!orderId) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
-      setOrder(await fetchCustomerOrder(orderId));
+      const [ord, rets] = await Promise.all([
+        fetchCustomerOrder(orderId),
+        fetchCustomerOrderReturns(orderId).catch(() => [] as ReturnRequest[]),
+      ]);
+      setOrder(ord);
+      setReturns(rets);
     } catch (err) {
-      toast.error(extractApiError(err, "Could not load order."));
+      if (!silent) toast.error(extractApiError(err, "Could not load order."));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [id]);
 
@@ -36,17 +55,83 @@ export function OrderDetailPage() {
     void loadOrder();
   }, [loadOrder]);
 
-  const handleCancel = async () => {
+  useLiveEventListener(
+    useCallback(
+      (ev) => {
+        if (
+          ev.type === "order_status_changed" ||
+          ev.type === "return_status_changed" ||
+          ev.type === "poll_refresh" ||
+          ev.type === "window_focus"
+        ) {
+          void loadOrder(true);
+        }
+      },
+      [loadOrder]
+    )
+  );
+
+  const handleConfirmCancel = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
     if (!order) return;
-    if (!window.confirm(`Cancel order ${order.order_number}?`)) return;
+    const cleaned = cancelReason.trim();
+    if (cleaned.length < 3) {
+      toast.error("Please enter a cancellation reason (at least 3 characters).");
+      return;
+    }
     setCancelling(true);
     try {
-      setOrder(await cancelCustomerOrder(order.id));
+      setOrder(await cancelCustomerOrder(order.id, cleaned));
+      setCancelOpen(false);
+      setCancelReason("");
       toast.success("Order cancelled.");
     } catch (err) {
       toast.error(extractApiError(err, "Could not cancel order."));
     } finally {
       setCancelling(false);
+    }
+  };
+
+  // Remaining returnable quantity per order_item_id across REQUESTED/CONFIRMED requests
+  const claimedByItem = new Map<number, number>();
+  returns.forEach((ret) => {
+    if (ret.status === "REQUESTED" || ret.status === "CONFIRMED") {
+      ret.items.forEach((ri) => {
+        claimedByItem.set(ri.order_item_id, (claimedByItem.get(ri.order_item_id) ?? 0) + ri.quantity);
+      });
+    }
+  });
+  const hasPendingReturn = returns.some((r) => r.status === "REQUESTED");
+  const hasReturnableItems =
+    order?.items.some((oi) => oi.quantity - (claimedByItem.get(oi.id) ?? 0) > 0) ?? false;
+
+  const handleSubmitReturn = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!order) return;
+    const selected = order.items
+      .map((oi) => ({ order_item_id: oi.id, quantity: returnQty[oi.id] ?? 0 }))
+      .filter((x) => x.quantity > 0);
+    if (selected.length === 0) {
+      toast.error("Select at least one item quantity to return.");
+      return;
+    }
+    const cleaned = returnReason.trim();
+    if (cleaned.length < 3) {
+      toast.error("Please enter a return reason (at least 3 characters).");
+      return;
+    }
+    setSubmittingReturn(true);
+    try {
+      await createCustomerReturnRequest(order.id, { items: selected, reason: cleaned });
+      toast.success("Return request submitted.");
+      setReturnOpen(false);
+      setReturnQty({});
+      setReturnReason("");
+      await loadOrder(true);
+    } catch (err) {
+      toast.error(extractApiError(err, "Could not submit return request."));
+    } finally {
+      setSubmittingReturn(false);
     }
   };
 
@@ -57,15 +142,23 @@ export function OrderDetailPage() {
     return <p className="py-16 text-center text-sm text-[var(--kv-muted-1)]">Order not found.</p>;
   }
 
-  const timelineSteps: Array<{ key: OrderStatus; label: string }> = [
-    { key: "pending", label: "Placed" },
-    { key: "confirmed", label: "Confirmed" },
-    { key: "packed", label: "Packed" },
+  const timelineSteps: Array<{ key: OrderStatus; label: string }> =
     order.fulfillment_type === "pickup"
-      ? { key: "ready_for_pickup", label: "Ready for Pickup" }
-      : { key: "out_for_delivery", label: "Out for Delivery" },
-    { key: "completed", label: "Completed" },
-  ];
+      ? [
+          { key: "pending", label: "Placed" },
+          { key: "confirmed", label: "Confirmed" },
+          { key: "packing", label: "Preparing" },
+          { key: "ready_for_pickup", label: "Ready for Pickup" },
+          { key: "completed", label: "Completed" },
+        ]
+      : [
+          { key: "pending", label: "Placed" },
+          { key: "confirmed", label: "Confirmed" },
+          { key: "packing", label: "Preparing" },
+          { key: "packed", label: "Ready for Delivery" },
+          { key: "out_for_delivery", label: "Out for Delivery" },
+          { key: "completed", label: "Completed" },
+        ];
 
   const timestampMap = new Map<string, string>();
   order.status_history.forEach((h) => timestampMap.set(h.status, h.created_at));
@@ -90,31 +183,49 @@ export function OrderDetailPage() {
             {order.order_number}
           </h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <span className="kv-mono rounded-full border border-[var(--kv-cobalt)] bg-[var(--kv-wash)] px-3.5 py-1 text-[11px] text-[var(--kv-cobalt)]">
             {formatOrderStatus(order.status)}
           </span>
           {order.can_cancel && (
             <button
               type="button"
-              disabled={cancelling}
-              onClick={() => void handleCancel()}
+              onClick={() => setCancelOpen(true)}
               className="kv-btn-secondary !px-4 !py-1.5 !text-[10px]"
             >
-              {cancelling ? "Cancelling..." : "Cancel Order"}
+              Cancel Order
+            </button>
+          )}
+          {order.can_return && !hasPendingReturn && hasReturnableItems && (
+            <button
+              type="button"
+              onClick={() => {
+                setReturnQty({});
+                setReturnReason("");
+                setReturnOpen(true);
+              }}
+              className="kv-btn-secondary !px-4 !py-1.5 !text-[10px] inline-flex items-center gap-1.5"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Return
             </button>
           )}
         </div>
       </div>
 
+      {order.cancel_reason && (
+        <div className="kv-hairline-card border-[#f5c2c2] bg-[#fff5f5] p-4 text-sm text-[#8a1c1c]">
+          <strong>Cancellation reason:</strong> {order.cancel_reason}
+        </div>
+      )}
+
       {order.refund_required && (
         <div className="kv-hairline-card border-[var(--kv-cobalt)] bg-[var(--kv-wash)] p-4 text-sm">
-          This cancelled online order has been flagged for a refund.
+          This cancelled online order has been flagged for a refund review.
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-        {/* Vertical timeline */}
         <div className="lg:col-span-5 kv-hairline-card p-6 space-y-5">
           <h2 className="kv-mono text-xs font-semibold">Order Timeline</h2>
           {order.status === "cancelled" ? (
@@ -177,9 +288,13 @@ export function OrderDetailPage() {
               })}
             </ol>
           )}
+          {order.can_return && order.return_window_ends_at && (
+            <p className="border-t border-[var(--kv-hairline)] pt-3 text-[11px] text-[var(--kv-muted-2)]">
+              Eligible for return until {new Date(order.return_window_ends_at).toLocaleString("en-IN")} (within 48 hours of delivery).
+            </p>
+          )}
         </div>
 
-        {/* Items & Summary */}
         <div className="lg:col-span-7 space-y-5">
           <div className="kv-hairline-card overflow-hidden">
             <div className="border-b border-[var(--kv-hairline)] px-5 py-3">
@@ -227,8 +342,183 @@ export function OrderDetailPage() {
               {order.payment_method} &middot; Payment: {order.payment_status ?? "pending"}
             </p>
           </div>
+
+          {returns.length > 0 && (
+            <div className="kv-hairline-card p-5 space-y-3">
+              <h2 className="kv-mono text-xs font-semibold">Return Requests</h2>
+              {returns.map((ret) => (
+                <div key={ret.id} className="border border-[var(--kv-hairline)] p-3.5 space-y-2 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="kv-mono text-[10px] font-semibold">
+                      Return #{ret.id} &middot; {new Date(ret.created_at).toLocaleString("en-IN")}
+                    </span>
+                    <span
+                      className={`kv-mono rounded-full border px-2.5 py-0.5 text-[10px] ${
+                        ret.status === "CONFIRMED"
+                          ? "border-[#2f63ff] bg-[#eef2ff] text-[#2f63ff]"
+                          : ret.status === "REJECTED"
+                            ? "border-[#f5c2c2] bg-[#fff5f5] text-[#a11616]"
+                            : "border-[var(--kv-hairline)] text-[var(--kv-ink)]"
+                      }`}
+                    >
+                      {ret.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--kv-muted-1)]">
+                    <strong>Reason:</strong> {ret.reason}
+                  </p>
+                  {ret.rejection_reason && (
+                    <p className="text-xs text-[#a11616]">
+                      <strong>Rejection reason:</strong> {ret.rejection_reason}
+                    </p>
+                  )}
+                  <ul className="space-y-1 text-xs text-[var(--kv-muted-1)]">
+                    {ret.items.map((ri) => (
+                      <li key={ri.id} className="flex justify-between">
+                        <span>
+                          {ri.product_name} &times; {ri.quantity}
+                        </span>
+                        <span className="kv-money">{formatINR(ri.line_total)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs font-semibold kv-money pt-1 border-t border-[var(--kv-hairline)]">
+                    Returned Amount: {formatINR(ret.refund_amount)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Cancel Order Modal */}
+      {cancelOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={() => setCancelOpen(false)}
+        >
+          <form
+            onSubmit={(e) => void handleConfirmCancel(e)}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md border border-[var(--kv-hairline)] bg-white p-6 space-y-4 shadow-xl"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--kv-hairline)] pb-3">
+              <h2 className="text-lg font-bold">Cancel Order {order.order_number}?</h2>
+              <button type="button" onClick={() => setCancelOpen(false)} className="cursor-pointer">
+                <X className="h-5 w-5 text-[var(--kv-muted-2)]" />
+              </button>
+            </div>
+            <p className="text-xs text-[var(--kv-muted-1)]">
+              Please tell us why you want to cancel this order. Stock will be released back to the store.
+            </p>
+            <textarea
+              required
+              minLength={3}
+              maxLength={500}
+              rows={3}
+              placeholder="e.g. Ordered by mistake, found another item..."
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              className="w-full border border-[var(--kv-hairline)] p-2.5 text-sm focus:border-[var(--kv-cobalt)] focus:outline-none"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancelOpen(false)}
+                className="kv-btn-secondary !px-4 !py-2 !text-[11px]"
+              >
+                Keep Order
+              </button>
+              <button
+                type="submit"
+                disabled={cancelling}
+                className="kv-btn-primary !px-5 !py-2 !text-[11px]"
+              >
+                {cancelling ? "Cancelling..." : "Confirm Cancel"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Return Request Modal */}
+      {returnOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={() => setReturnOpen(false)}
+        >
+          <form
+            onSubmit={(e) => void handleSubmitReturn(e)}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg border border-[var(--kv-hairline)] bg-white p-6 space-y-4 shadow-xl max-h-[85vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--kv-hairline)] pb-3">
+              <h2 className="text-lg font-bold">Request Return — {order.order_number}</h2>
+              <button type="button" onClick={() => setReturnOpen(false)} className="cursor-pointer">
+                <X className="h-5 w-5 text-[var(--kv-muted-2)]" />
+              </button>
+            </div>
+            <p className="text-xs text-[var(--kv-muted-1)]">
+              Choose the items and quantities you want to return, and describe the issue.
+            </p>
+            <div className="divide-y divide-[var(--kv-hairline)] border border-[var(--kv-hairline)]">
+              {order.items.map((oi) => {
+                const maxQty = oi.quantity - (claimedByItem.get(oi.id) ?? 0);
+                if (maxQty <= 0) return null;
+                return (
+                  <div key={oi.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+                    <div>
+                      <p className="font-medium">{oi.product_name}</p>
+                      <p className="text-xs text-[var(--kv-muted-2)] kv-money">
+                        {formatINR(oi.unit_price)} &middot; Max {maxQty}
+                      </p>
+                    </div>
+                    <input
+                      type="number"
+                      min={0}
+                      max={maxQty}
+                      value={returnQty[oi.id] ?? 0}
+                      onChange={(e) => {
+                        const raw = parseInt(e.target.value, 10);
+                        const clamped = Number.isNaN(raw) ? 0 : Math.max(0, Math.min(maxQty, raw));
+                        setReturnQty((prev) => ({ ...prev, [oi.id]: clamped }));
+                      }}
+                      className="w-20 border border-[var(--kv-hairline)] py-1 text-center text-sm kv-money"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <textarea
+              required
+              minLength={3}
+              maxLength={500}
+              rows={3}
+              placeholder="e.g. Damaged pack, wrong item received..."
+              value={returnReason}
+              onChange={(e) => setReturnReason(e.target.value)}
+              className="w-full border border-[var(--kv-hairline)] p-2.5 text-sm focus:border-[var(--kv-cobalt)] focus:outline-none"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setReturnOpen(false)}
+                className="kv-btn-secondary !px-4 !py-2 !text-[11px]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submittingReturn}
+                className="kv-btn-primary !px-5 !py-2 !text-[11px]"
+              >
+                {submittingReturn ? "Submitting..." : "Submit Return Request"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

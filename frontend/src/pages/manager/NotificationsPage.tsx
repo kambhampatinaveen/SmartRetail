@@ -15,7 +15,15 @@ import {
 } from "@/lib/managerApi";
 import type { NotificationItem } from "@/types/manager";
 
-type FilterType = "all" | "unread" | "low_stock" | "out_of_stock" | "past_product";
+type FilterType =
+  | "all"
+  | "unread"
+  | "low_stock"
+  | "out_of_stock"
+  | "past_product"
+  | "weekly_report"
+  | "festival_alert"
+  | "stock_plan_due";
 
 const FILTERS: Array<[FilterType, string]> = [
   ["all", "All"],
@@ -23,6 +31,9 @@ const FILTERS: Array<[FilterType, string]> = [
   ["low_stock", "Low Stock"],
   ["out_of_stock", "Out of Stock"],
   ["past_product", "Past Products"],
+  ["weekly_report", "Weekly Reports"],
+  ["festival_alert", "Festival Alerts"],
+  ["stock_plan_due", "Stock Plan Due"],
 ];
 
 export function NotificationsPage() {
@@ -165,12 +176,21 @@ export function NotificationsPage() {
                         to={
                           n.alert_type === "past_product"
                             ? "/manager/products?tab=past"
-                            : "/manager/inventory"
+                            : n.alert_type === "weekly_report"
+                              ? "/manager/ai-insights?tab=weekly"
+                              : n.alert_type === "festival_alert" ||
+                                  n.alert_type === "stock_plan_due"
+                                ? "/manager/ai-insights?tab=festivals"
+                                : "/manager/inventory"
                         }
                       >
                         {n.alert_type === "past_product"
                           ? "Past Products"
-                          : "Open Inventory"}
+                          : n.alert_type === "weekly_report" ||
+                              n.alert_type === "festival_alert" ||
+                              n.alert_type === "stock_plan_due"
+                            ? "Open AI Insights"
+                            : "Open Inventory"}
                       </Link>
                     </Button>
                     {!n.is_read && (

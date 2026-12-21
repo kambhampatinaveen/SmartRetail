@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Eye, EyeOff, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
+import { GoogleSignInButton } from "@/components/shared/GoogleSignInButton";
 import { useAuth } from "@/context/AuthContext";
 import { extractApiError, extractFieldErrors } from "@/lib/api";
 
@@ -112,6 +113,17 @@ export function RegisterCustomerPage() {
             <p className="text-sm text-[var(--kv-muted-1)]">
               Create your account to shop fresh groceries and daily essentials from Sai SmartRetail.
             </p>
+          </div>
+
+          <div className="space-y-3">
+            <GoogleSignInButton nextPath={safeNext} />
+            <div className="relative flex items-center py-1">
+              <div className="flex-grow border-t border-[var(--kv-hairline)]" />
+              <span className="mx-3 kv-mono text-[10px] text-[var(--kv-muted-2)]">
+                OR WITH EMAIL
+              </span>
+              <div className="flex-grow border-t border-[var(--kv-hairline)]" />
+            </div>
           </div>
 
           <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">

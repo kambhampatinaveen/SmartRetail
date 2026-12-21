@@ -10,6 +10,8 @@ export interface LiveEventPayload {
   type: string;
   id?: number;
   reason?: string;
+  order_number?: string;
+  status?: string;
   ts?: number;
 }
 
@@ -36,7 +38,7 @@ export function useLiveEventListener(onEvent: (ev: LiveEventPayload) => void): v
  * - Falls back to polling every 15s while disconnected.
  * - Refetches on window focus / tab visibility restore.
  */
-export function useLiveEvents(mode: "staff" | "public"): { isLive: boolean } {
+export function useLiveEvents(mode: "staff" | "public" | "customer"): { isLive: boolean } {
   const qc = useQueryClient();
   const [isLive, setIsLive] = useState(false);
 
@@ -55,10 +57,17 @@ export function useLiveEvents(mode: "staff" | "public"): { isLive: boolean } {
         void qc.invalidateQueries({ queryKey: ["pos-daily"] });
         void qc.invalidateQueries({ queryKey: ["sales-history"] });
         void qc.invalidateQueries({ queryKey: ["orders"] });
+        void qc.invalidateQueries({ queryKey: ["returns"] });
+        void qc.invalidateQueries({ queryKey: ["analytics"] });
+        void qc.invalidateQueries({ queryKey: ["ai-insights"] });
       } else {
         void qc.invalidateQueries({ queryKey: ["store-products"] });
         void qc.invalidateQueries({ queryKey: ["store-categories"] });
         void qc.invalidateQueries({ queryKey: ["cart"] });
+        if (mode === "customer") {
+          void qc.invalidateQueries({ queryKey: ["customer-orders"] });
+          void qc.invalidateQueries({ queryKey: ["customer-returns"] });
+        }
       }
       dispatchLiveEvent(payload);
     };
@@ -80,10 +89,13 @@ export function useLiveEvents(mode: "staff" | "public"): { isLive: boolean } {
     const url =
       mode === "staff"
         ? `${API_URL}/api/events/stream`
-        : `${API_URL}/api/events/public-stream`;
-    const token = mode === "staff" ? localStorage.getItem(TOKEN_STORAGE_KEY) : null;
+        : mode === "customer"
+          ? `${API_URL}/api/events/customer-stream`
+          : `${API_URL}/api/events/public-stream`;
+    const token =
+      mode === "staff" || mode === "customer" ? localStorage.getItem(TOKEN_STORAGE_KEY) : null;
 
-    if (mode === "staff" && !token) {
+    if ((mode === "staff" || mode === "customer") && !token) {
       setIsLive(false);
       return;
     }

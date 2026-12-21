@@ -168,7 +168,11 @@ class UserMeResponse(UserPublic):
 
     phone: Optional[str] = None
     is_active: bool
+    auth_provider: str = "password"
+    email_verified: bool = False
     shop: Optional[ShopBrief] = None
+    invite_email_status: Optional[str] = None
+    invite_email_message: Optional[str] = None
 
     @classmethod
     def from_user(cls, user: User) -> "UserMeResponse":
@@ -184,8 +188,16 @@ class UserMeResponse(UserPublic):
             shop_slug=shop.slug if shop else None,
             phone=user.phone,
             is_active=user.is_active,
+            auth_provider=getattr(user, "auth_provider", "password") or "password",
+            email_verified=bool(getattr(user, "email_verified", False)),
             shop=ShopBrief(id=shop.id, name=shop.name, slug=shop.slug) if shop else None,
         )
+
+
+class ResendInviteResponse(UserMeResponse):
+    """One-time response after resending an employee invite with a new temp password."""
+
+    temporary_password: str
 
 
 class TokenResponse(BaseModel):
@@ -194,3 +206,34 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserPublic
+
+
+class GoogleExchangeRequest(BaseModel):
+    ticket: str = Field(..., min_length=16, max_length=256)
+
+
+class GoogleLinkRequest(BaseModel):
+    ticket: str = Field(..., min_length=16, max_length=256)
+    password: str = Field(..., min_length=1, max_length=72)
+
+
+class GoogleSessionResponse(TokenResponse):
+    needs_profile_completion: bool = False
+    next_path: str = "/shop"
+
+
+class GoogleLinkInfoResponse(BaseModel):
+    email: EmailStr
+    full_name: str
+
+
+class CompleteProfileRequest(BaseModel):
+    """Short step shown after Google sign-up when phone is missing."""
+
+    full_name: Optional[str] = Field(default=None, min_length=2, max_length=150)
+    phone: str = Field(..., min_length=10, max_length=30)
+
+    _check_phone = field_validator("phone")(validate_phone)
+    _clean_name = field_validator("full_name")(
+        lambda v: _strip_required(v) if isinstance(v, str) else v
+    )
