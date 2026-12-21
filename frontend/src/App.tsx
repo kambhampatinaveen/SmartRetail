@@ -17,7 +17,6 @@ import { ReturnsPage } from "@/pages/employee/ReturnsPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { CategoriesPage } from "@/pages/manager/CategoriesPage";
-import { AIInsightsPage } from "@/pages/manager/AIInsightsPage";
 import { EmployeesPage } from "@/pages/manager/EmployeesPage";
 import { InventoryPage } from "@/pages/manager/InventoryPage";
 import { ManagerDashboardPage } from "@/pages/manager/ManagerDashboardPage";
@@ -109,8 +108,6 @@ function App() {
               <Route path="employees" element={<EmployeesPage />} />
               <Route path="suppliers" element={<SuppliersPage />} />
               <Route path="sales-history" element={<ManagerSalesHistoryPage />} />
-              <Route path="ai-insights" element={<AIInsightsPage />} />
-              <Route path="ai-intelligence" element={<AIInsightsPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="stock-history" element={<Navigate to="/manager/sales-history" replace />} />
               <Route path="settings" element={<SettingsPage />} />

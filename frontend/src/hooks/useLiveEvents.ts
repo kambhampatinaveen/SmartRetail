@@ -59,7 +59,6 @@ export function useLiveEvents(mode: "staff" | "public" | "customer"): { isLive: 
         void qc.invalidateQueries({ queryKey: ["orders"] });
         void qc.invalidateQueries({ queryKey: ["returns"] });
         void qc.invalidateQueries({ queryKey: ["analytics"] });
-        void qc.invalidateQueries({ queryKey: ["ai-insights"] });
       } else {
         void qc.invalidateQueries({ queryKey: ["store-products"] });
         void qc.invalidateQueries({ queryKey: ["store-categories"] });

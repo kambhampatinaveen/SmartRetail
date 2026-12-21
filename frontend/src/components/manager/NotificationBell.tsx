@@ -181,11 +181,11 @@ export function NotificationBell() {
                       to={
                         n.alert_type === "past_product"
                           ? "/manager/products?tab=past"
-                          : n.alert_type === "weekly_report"
-                            ? "/manager/ai-insights?tab=weekly"
-                            : n.alert_type === "festival_alert" || n.alert_type === "stock_plan_due"
-                              ? "/manager/ai-insights?tab=festivals"
-                              : "/manager/inventory"
+                          : n.alert_type === "weekly_report" ||
+                              n.alert_type === "festival_alert" ||
+                              n.alert_type === "stock_plan_due"
+                            ? "/manager/notifications"
+                            : "/manager/inventory"
                       }
                       onClick={() => setOpen(false)}
                       className="font-medium text-primary hover:underline"
@@ -195,7 +195,7 @@ export function NotificationBell() {
                         : n.alert_type === "weekly_report" ||
                             n.alert_type === "festival_alert" ||
                             n.alert_type === "stock_plan_due"
-                          ? "AI Insights"
+                          ? "Details"
                           : "Inventory"}
                     </Link>
                   </div>

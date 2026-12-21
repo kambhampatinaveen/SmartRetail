@@ -171,28 +171,21 @@ export function NotificationsPage() {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <Button asChild variant="outline" size="sm">
-                      <Link
-                        to={
-                          n.alert_type === "past_product"
-                            ? "/manager/products?tab=past"
-                            : n.alert_type === "weekly_report"
-                              ? "/manager/ai-insights?tab=weekly"
-                              : n.alert_type === "festival_alert" ||
-                                  n.alert_type === "stock_plan_due"
-                                ? "/manager/ai-insights?tab=festivals"
-                                : "/manager/inventory"
-                        }
-                      >
-                        {n.alert_type === "past_product"
-                          ? "Past Products"
-                          : n.alert_type === "weekly_report" ||
-                              n.alert_type === "festival_alert" ||
-                              n.alert_type === "stock_plan_due"
-                            ? "Open AI Insights"
-                            : "Open Inventory"}
-                      </Link>
-                    </Button>
+                    {(n.alert_type === "past_product" ||
+                      n.alert_type === "low_stock" ||
+                      n.alert_type === "out_of_stock") && (
+                      <Button asChild variant="outline" size="sm">
+                        <Link
+                          to={
+                            n.alert_type === "past_product"
+                              ? "/manager/products?tab=past"
+                              : "/manager/inventory"
+                          }
+                        >
+                          {n.alert_type === "past_product" ? "Past Products" : "Open Inventory"}
+                        </Link>
+                      </Button>
+                    )}
                     {!n.is_read && (
                       <Button
                         variant="ghost"

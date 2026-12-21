@@ -4,13 +4,10 @@ import {
   AlertTriangle,
   Archive,
   ArrowRight,
-  CalendarClock,
   IndianRupee,
   Package,
   PackageX,
   RefreshCw,
-  Sparkles,
-  TrendingUp,
 } from "lucide-react";
 import {
   Area,
@@ -41,7 +38,6 @@ import {
 } from "@/components/ui/card";
 import { useLiveEventListener } from "@/hooks/useLiveEvents";
 import {
-  fetchAIOverview,
   fetchCategoryShare,
   fetchInventoryHealth,
   fetchSalesByHour,
@@ -49,7 +45,6 @@ import {
   fetchSalesTrend,
   fetchTopProducts,
   formatINR,
-  type AIOverviewResponse,
   type AnalyticsRange,
   type CategoryShareResponse,
   type InventoryHealthResponse,
@@ -64,7 +59,6 @@ import type { DashboardSummary } from "@/types/manager";
 
 export function ManagerDashboardPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [aiOverview, setAiOverview] = useState<AIOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,12 +76,8 @@ export function ManagerDashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [data, ai] = await Promise.all([
-        fetchDashboardSummary(),
-        fetchAIOverview(false).catch(() => null),
-      ]);
+      const data = await fetchDashboardSummary();
       setSummary(data);
-      if (ai) setAiOverview(ai);
     } catch (err) {
       const msg = extractApiError(err, "Failed to load dashboard summary.");
       setError(msg);
@@ -154,7 +144,7 @@ export function ManagerDashboardPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
           <p className="text-sm text-muted-foreground">
-            Live store catalog, stock alerts, AI insights, and sales analytics.
+            Live store catalog, stock alerts, and sales analytics.
           </p>
         </div>
         <Button
@@ -285,78 +275,6 @@ export function ManagerDashboardPage() {
                 </Link>
               </CardContent>
             </Card>
-          </div>
-
-          {/* 3 AI Insight Cards */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <Link to="/manager/ai-insights?tab=weekly" className="group">
-              <Card className="h-full transition-colors hover:border-primary/50">
-                <CardHeader className="flex flex-row items-center justify-between pb-1">
-                  <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Best Seller This Week
-                  </CardTitle>
-                  <TrendingUp className="h-4 w-4 text-[#2f63ff]" />
-                </CardHeader>
-                <CardContent>
-                  <p className="text-base font-semibold truncate">
-                    {aiOverview?.best_seller
-                      ? aiOverview.best_seller.product_name
-                      : "Waiting for weekly data"}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {aiOverview?.best_seller
-                      ? `${aiOverview.best_seller.units} units · ${formatINR(aiOverview.best_seller.revenue)}`
-                      : "Open Weekly Report →"}
-                  </p>
-                </CardContent>
-              </Card>
-            </Link>
-
-            <Link to="/manager/ai-insights?tab=weekly" className="group">
-              <Card className="h-full transition-colors hover:border-primary/50">
-                <CardHeader className="flex flex-row items-center justify-between pb-1">
-                  <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Top Stock-Up Suggestion
-                  </CardTitle>
-                  <Sparkles className="h-4 w-4 text-amber-600" />
-                </CardHeader>
-                <CardContent>
-                  <p className="text-base font-semibold truncate">
-                    {aiOverview?.top_stock_up
-                      ? `${aiOverview.top_stock_up.product_name} (+${aiOverview.top_stock_up.suggested_quantity})`
-                      : "Stock cover looks healthy"}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {aiOverview?.top_stock_up && aiOverview.top_stock_up.days_of_cover !== null
-                      ? `~${aiOverview.top_stock_up.days_of_cover} days of cover left`
-                      : "Advisory only — Review in AI Insights →"}
-                  </p>
-                </CardContent>
-              </Card>
-            </Link>
-
-            <Link to="/manager/ai-insights?tab=festivals" className="group">
-              <Card className="h-full transition-colors hover:border-primary/50">
-                <CardHeader className="flex flex-row items-center justify-between pb-1">
-                  <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Next Festival Countdown
-                  </CardTitle>
-                  <CalendarClock className="h-4 w-4 text-[#2f63ff]" />
-                </CardHeader>
-                <CardContent>
-                  <p className="text-base font-semibold truncate">
-                    {aiOverview?.next_festival
-                      ? `${aiOverview.next_festival.name} · in ${aiOverview.next_festival.days_until}d`
-                      : "No upcoming festival"}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {aiOverview?.next_festival
-                      ? `${aiOverview.next_festival.items_to_plan} product(s) to plan`
-                      : "Manage calendar in AI Insights →"}
-                  </p>
-                </CardContent>
-              </Card>
-            </Link>
           </div>
 
           {/* Analytics Charts Section */}
