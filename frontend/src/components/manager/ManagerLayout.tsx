@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   Bell,
   Boxes,
+  CalendarDays,
   FolderKanban,
   LayoutDashboard,
   LogOut,
@@ -11,12 +12,12 @@ import {
   ReceiptText,
   Settings,
   ShoppingBag,
-  Store,
   Truck,
   Users,
   X,
 } from "lucide-react";
 
+import { SRLogo } from "@/components/landing/SRLogo";
 import { LiveIndicator } from "@/components/LiveIndicator";
 import { NotificationBell } from "@/components/manager/NotificationBell";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { to: "/manager/inventory", label: "Inventory", icon: Boxes, end: false },
   { to: "/manager/categories", label: "Categories", icon: FolderKanban, end: false },
   { to: "/manager/sales-history", label: "Sales History", icon: ReceiptText, end: false },
+  { to: "/manager/festivals", label: "Festivals", icon: CalendarDays, end: false },
   { to: "/manager/notifications", label: "Notifications", icon: Bell, end: false },
   { to: "/manager/employees", label: "Employees", icon: Users, end: false },
   { to: "/manager/suppliers", label: "Suppliers", icon: Truck, end: false },
@@ -51,15 +53,14 @@ export function ManagerLayout() {
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center justify-between border-b px-5">
-        <div className="flex items-center gap-2 font-semibold tracking-tight">
-          <Store className="h-5 w-5" />
-          <span>Sai SmartRetail</span>
+    <div className="flex h-full flex-col bg-white">
+      <div className="flex h-16 items-center justify-between border-b border-[var(--kv-hairline)] px-5">
+        <div className="flex items-center gap-2 min-w-0">
+          <SRLogo className="h-6 w-auto" />
         </div>
         <button
           type="button"
-          className="rounded-md p-1 text-muted-foreground hover:bg-accent lg:hidden"
+          className="rounded-full p-1 text-[var(--kv-muted-1)] hover:bg-[var(--kv-wash)] hover:text-[var(--kv-cobalt)] lg:hidden"
           onClick={() => setMobileOpen(false)}
           aria-label="Close navigation menu"
         >
@@ -76,10 +77,10 @@ export function ManagerLayout() {
             onClick={() => setMobileOpen(false)}
             className={({ isActive }) =>
               cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                "kv-mono flex items-center gap-3 rounded-full px-3.5 py-2.5 text-[11px] font-medium transition-colors",
                 isActive
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                  ? "bg-[var(--kv-cobalt)] text-white"
+                  : "text-[var(--kv-muted-1)] hover:bg-[var(--kv-wash)] hover:text-[var(--kv-cobalt)]"
               )
             }
           >
@@ -89,30 +90,32 @@ export function ManagerLayout() {
         ))}
       </nav>
 
-      <div className="border-t p-4 space-y-3">
+      <div className="border-t border-[var(--kv-hairline)] p-4 space-y-3">
         {user && (
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
-              <p className="truncate text-sm font-medium">{user.name}</p>
+              <p className="truncate text-sm font-semibold text-[var(--kv-ink)]">
+                {user.name}
+              </p>
               <Badge variant="secondary" className="shrink-0">
                 {formatRoleLabel(user.role)}
               </Badge>
             </div>
-            <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+            <p className="truncate text-xs text-[var(--kv-muted-2)]">{user.email}</p>
             {user.shop_name && (
-              <p className="truncate text-[11px] font-medium text-primary">
+              <p className="truncate kv-mono text-[10px] text-[var(--kv-cobalt)]">
                 {user.shop_name}
               </p>
             )}
           </div>
         )}
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="w-full justify-start"
           onClick={handleLogout}
         >
-          <LogOut className="h-4 w-4" />
+          <LogOut className="h-3.5 w-3.5" />
           Log out
         </Button>
       </div>
@@ -120,9 +123,9 @@ export function ManagerLayout() {
   );
 
   return (
-    <div className="min-h-screen bg-background flex">
+    <div className="kv-surface min-h-screen flex overflow-x-hidden">
       {/* Desktop sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-64 lg:flex-col lg:border-r lg:bg-card">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-[var(--kv-hairline)] lg:bg-white">
         {sidebarContent}
       </aside>
 
@@ -133,7 +136,7 @@ export function ManagerLayout() {
             className="fixed inset-0 bg-black/40"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-50 flex w-64 max-w-[80vw] flex-col border-r bg-card shadow-xl">
+          <aside className="relative z-50 flex w-64 max-w-[80vw] flex-col border-r border-[var(--kv-hairline)] bg-white shadow-xl">
             {sidebarContent}
           </aside>
         </div>
@@ -141,7 +144,7 @@ export function ManagerLayout() {
 
       {/* Main area */}
       <div className="flex flex-1 flex-col lg:pl-64 min-w-0">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b bg-card/90 px-4 sm:px-6 backdrop-blur-sm">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[var(--kv-hairline)] bg-white/95 px-4 sm:px-6 backdrop-blur-sm">
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
@@ -152,7 +155,7 @@ export function ManagerLayout() {
             >
               <Menu className="h-5 w-5" />
             </Button>
-            <span className="font-semibold tracking-tight lg:text-sm lg:text-muted-foreground">
+            <span className="kv-mono text-[11px] font-semibold text-[var(--kv-cobalt)]">
               Manager Portal
             </span>
           </div>
@@ -162,7 +165,7 @@ export function ManagerLayout() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto min-w-0">
           <Outlet />
         </main>
       </div>

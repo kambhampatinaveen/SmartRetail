@@ -1,3 +1,4 @@
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -16,9 +17,11 @@ from app.api.routes import (
     cart,
     catalog,
     categories,
+    customer_profile,
     dashboard,
     employees,
     events,
+    festival_alerts,
     google_auth,
     health,
     inventory,
@@ -38,6 +41,19 @@ from app.api.routes import (
 from app.agents.scheduler import start_scheduler, stop_scheduler
 from app.core.bootstrap import bootstrap_default_store_and_manager
 from app.core.config import settings
+from app.core.perf import RequestTimingMiddleware
+
+
+def _preload_ml_model_bg() -> None:
+    """Warm up the pre-trained XGBoost model once at startup without blocking readiness."""
+    try:
+        from app.services import ai_intelligence_service
+
+        if ai_intelligence_service.MODEL_PATH.exists():
+            ai_intelligence_service.load_model_bundle()
+    except Exception:
+        # Non-fatal: model will load lazily on first AI Intelligence call if needed
+        pass
 
 
 @asynccontextmanager
@@ -48,6 +64,7 @@ async def lifespan(_: FastAPI):
     """
     bootstrap_default_store_and_manager()
     start_scheduler()
+    threading.Thread(target=_preload_ml_model_bg, daemon=True, name="ml-model-preload").start()
     try:
         yield
     finally:
@@ -82,6 +99,7 @@ def create_app() -> FastAPI:
             content={"detail": first_message, "errors": field_errors},
         )
 
+    application.add_middleware(RequestTimingMiddleware)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -108,6 +126,7 @@ def create_app() -> FastAPI:
     application.include_router(suppliers.router, prefix=prefix)
     application.include_router(dashboard.router, prefix=prefix)
     application.include_router(analytics.router, prefix=prefix)
+    application.include_router(festival_alerts.router, prefix=prefix)
     application.include_router(ai_insights.router, prefix=prefix)
     application.include_router(ai_intelligence.router, prefix=prefix)
     application.include_router(events.router, prefix=prefix)
@@ -117,6 +136,7 @@ def create_app() -> FastAPI:
     application.include_router(catalog.router, prefix=prefix)
     application.include_router(cart.router, prefix=prefix)
     application.include_router(addresses.router, prefix=prefix)
+    application.include_router(customer_profile.router, prefix=prefix)
     application.include_router(orders.router, prefix=prefix)
     application.include_router(staff_notifications.router, prefix=prefix)
     application.include_router(staff_orders.router, prefix=prefix)

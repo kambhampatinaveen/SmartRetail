@@ -150,6 +150,36 @@ _PENDING_EVENTS_KEY = "_smartretail_pending_events"
 _HOOKS_INSTALLED = False
 
 
+def _invalidate_caches_for_event(ev_type: str) -> None:
+    """Keep short-lived backend caches consistent after DB commits."""
+    try:
+        if ev_type in (
+            "sale_created",
+            "order_created",
+            "order_status_changed",
+            "inventory_changed",
+            "product_created",
+            "product_updated",
+            "product_status_changed",
+        ):
+            from app.api.routes.dashboard import clear_dashboard_cache
+            from app.services.analytics_service import clear_analytics_cache
+
+            clear_dashboard_cache()
+            clear_analytics_cache()
+        if ev_type in ("sale_created", "order_created", "order_status_changed", "inventory_changed"):
+            from app.services.festival_stock_alert_service import clear_festival_alert_cache
+
+            clear_festival_alert_cache()
+        if ev_type in ("product_created", "product_updated", "product_status_changed"):
+            from app.api.routes.store import _CAT_CACHE, _CAT_CACHE_LOCK
+
+            with _CAT_CACHE_LOCK:
+                _CAT_CACHE.clear()
+    except Exception:
+        pass
+
+
 def _ensure_session_hooks() -> None:
     global _HOOKS_INSTALLED
     if _HOOKS_INSTALLED:
@@ -161,6 +191,7 @@ def _ensure_session_hooks() -> None:
         if not pending:
             return
         for ev_type, shop_id, entity_id, extra, customer_id in pending:
+            _invalidate_caches_for_event(ev_type)
             event_bus.publish(
                 ev_type,
                 shop_id=shop_id,

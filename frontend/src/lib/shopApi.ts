@@ -3,6 +3,8 @@ import type { PaginatedResponse } from "@/types/manager";
 import type {
   Address,
   Cart,
+  CustomerProfile,
+  CustomerProfileUpdatePayload,
   FulfillmentType,
   OrderDetail,
   OrderPaymentMethod,
@@ -103,6 +105,19 @@ export async function removeCartItem(itemId: number): Promise<Cart> {
 
 export async function clearCartApi(): Promise<Cart> {
   const { data } = await api.delete<Cart>("/api/store/cart");
+  return data;
+}
+
+// Customer Profile (GET/PUT /api/customer/profile)
+export async function fetchCustomerProfile(): Promise<CustomerProfile> {
+  const { data } = await api.get<CustomerProfile>("/api/customer/profile");
+  return data;
+}
+
+export async function updateCustomerProfile(
+  payload: CustomerProfileUpdatePayload
+): Promise<CustomerProfile> {
+  const { data } = await api.put<CustomerProfile>("/api/customer/profile", payload);
   return data;
 }
 

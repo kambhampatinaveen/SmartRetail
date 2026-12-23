@@ -95,14 +95,14 @@ export function ShopLayout() {
                     to="/shop/account"
                     className={({ isActive }) =>
                       cn(
-                        "kv-mono px-3 py-1.5 text-[11px] rounded-full transition-colors",
+                        "kv-mono px-3 py-1.5 text-[11px] rounded-full transition-colors whitespace-nowrap",
                         isActive
                           ? "bg-[var(--kv-wash)] text-[var(--kv-cobalt)]"
                           : "text-[var(--kv-muted-1)] hover:text-[var(--kv-ink)]"
                       )
                     }
                   >
-                    Account
+                    My Account
                   </NavLink>
                 </>
               )}
@@ -171,6 +171,69 @@ export function ShopLayout() {
             )}
           </div>
         </div>
+
+        {/* Mobile navigation strip */}
+        <nav
+          className="flex md:hidden items-center gap-1 overflow-x-auto border-t border-[var(--kv-hairline)] px-3 py-2"
+          aria-label="Mobile customer navigation"
+        >
+          <NavLink
+            to="/shop/products"
+            className={({ isActive }) =>
+              cn(
+                "kv-mono shrink-0 px-2.5 py-1.5 text-[10px] rounded-full transition-colors whitespace-nowrap",
+                isActive
+                  ? "bg-[var(--kv-wash)] text-[var(--kv-cobalt)]"
+                  : "text-[var(--kv-muted-1)]"
+              )
+            }
+          >
+            Shop
+          </NavLink>
+          {isCustomer && (
+            <>
+              <NavLink
+                to="/shop/orders"
+                className={({ isActive }) =>
+                  cn(
+                    "kv-mono shrink-0 px-2.5 py-1.5 text-[10px] rounded-full transition-colors whitespace-nowrap",
+                    isActive
+                      ? "bg-[var(--kv-wash)] text-[var(--kv-cobalt)]"
+                      : "text-[var(--kv-muted-1)]"
+                  )
+                }
+              >
+                Orders
+              </NavLink>
+              <NavLink
+                to="/shop/insights"
+                className={({ isActive }) =>
+                  cn(
+                    "kv-mono shrink-0 px-2.5 py-1.5 text-[10px] rounded-full transition-colors whitespace-nowrap",
+                    isActive
+                      ? "bg-[var(--kv-wash)] text-[var(--kv-cobalt)]"
+                      : "text-[var(--kv-muted-1)]"
+                  )
+                }
+              >
+                My Insights
+              </NavLink>
+              <NavLink
+                to="/shop/account"
+                className={({ isActive }) =>
+                  cn(
+                    "kv-mono shrink-0 px-2.5 py-1.5 text-[10px] rounded-full transition-colors whitespace-nowrap",
+                    isActive
+                      ? "bg-[var(--kv-wash)] text-[var(--kv-cobalt)]"
+                      : "text-[var(--kv-muted-1)]"
+                  )
+                }
+              >
+                My Account
+              </NavLink>
+            </>
+          )}
+        </nav>
       </header>
 
       <main className="flex-1 mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8">

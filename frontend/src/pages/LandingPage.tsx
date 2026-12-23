@@ -7,6 +7,7 @@ import { GlowTransition } from "@/components/landing/GlowTransition";
 import { PortalsSection } from "@/components/landing/PortalsSection";
 import { SRLogo } from "@/components/landing/SRLogo";
 import { StatsSection } from "@/components/landing/StatsSection";
+import { SiteFooter } from "@/components/shared/SiteFooter";
 import { useAuth } from "@/context/AuthContext";
 import { getPortalHomePath } from "@/types/auth";
 
@@ -191,9 +192,7 @@ export function LandingPage() {
         </div>
       </section>
 
-      <footer className="border-t border-[var(--kv-hairline)] bg-white py-6 px-5 text-center">
-        <p className="kv-mono text-[10px] text-[var(--kv-muted-2)]">SAI SMARTRETAIL</p>
-      </footer>
+      <SiteFooter shopPath={shopNowPath} />
     </div>
   );
 }

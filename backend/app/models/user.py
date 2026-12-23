@@ -44,6 +44,8 @@ class User(TimestampMixin, Base):
         index=True,
     )
     phone: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    age: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    gender: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     shop_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("shops.id", ondelete="SET NULL"), index=True, nullable=True
     )

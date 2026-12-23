@@ -39,8 +39,8 @@ from app.services.sales_query import (
 
 RangePreset = Literal["today", "7d", "30d", "90d", "12m", "custom"]
 
-# Short-lived in-process cache (TTL 20 seconds) keyed by shop + params
-_CACHE_TTL_SECONDS = 20.0
+# In-process cache (TTL 60s) keyed by shop + params; cleared on writes / refresh
+_CACHE_TTL_SECONDS = 60.0
 _CACHE_LOCK = threading.Lock()
 _CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 

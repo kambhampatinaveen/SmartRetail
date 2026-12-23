@@ -15,7 +15,8 @@ export interface LiveEventPayload {
   ts?: number;
 }
 
-const FALLBACK_POLL_MS = 15_000;
+// Only poll when SSE stream is disconnected; keep interval gentle (60s).
+const FALLBACK_POLL_MS = 60_000;
 
 export function dispatchLiveEvent(detail: LiveEventPayload): void {
   window.dispatchEvent(new CustomEvent<LiveEventPayload>(LIVE_EVENT_NAME, { detail }));
@@ -32,11 +33,66 @@ export function useLiveEventListener(onEvent: (ev: LiveEventPayload) => void): v
   }, [onEvent]);
 }
 
+function invalidateForEvent(
+  qc: ReturnType<typeof useQueryClient>,
+  mode: "staff" | "public" | "customer",
+  eventType: string
+): void {
+  if (mode === "staff") {
+    switch (eventType) {
+      case "sale_created":
+        void qc.invalidateQueries({ queryKey: ["dashboard", "summary"] });
+        void qc.invalidateQueries({ queryKey: ["dashboard", "charts"] });
+        void qc.invalidateQueries({ queryKey: ["sales-history"] });
+        void qc.invalidateQueries({ queryKey: ["pos-daily"] });
+        void qc.invalidateQueries({ queryKey: ["inventory"] });
+        break;
+      case "order_created":
+      case "order_status_changed":
+        void qc.invalidateQueries({ queryKey: ["orders"] });
+        void qc.invalidateQueries({ queryKey: ["dashboard", "summary"] });
+        void qc.invalidateQueries({ queryKey: ["dashboard", "charts"] });
+        void qc.invalidateQueries({ queryKey: ["sales-history"] });
+        break;
+      case "return_requested":
+      case "return_status_changed":
+        void qc.invalidateQueries({ queryKey: ["returns"] });
+        void qc.invalidateQueries({ queryKey: ["orders"] });
+        break;
+      case "inventory_changed":
+        void qc.invalidateQueries({ queryKey: ["inventory"] });
+        void qc.invalidateQueries({ queryKey: ["dashboard", "summary"] });
+        void qc.invalidateQueries({ queryKey: ["notifications"] });
+        break;
+      case "product_created":
+      case "product_updated":
+      case "product_status_changed":
+        void qc.invalidateQueries({ queryKey: ["products"] });
+        void qc.invalidateQueries({ queryKey: ["inventory"] });
+        void qc.invalidateQueries({ queryKey: ["dashboard", "summary"] });
+        break;
+      default:
+        // Gentle fallback poll only refreshes notifications & dashboard summary
+        void qc.invalidateQueries({ queryKey: ["dashboard", "summary"] });
+        void qc.invalidateQueries({ queryKey: ["notifications"] });
+        break;
+    }
+  } else {
+    void qc.invalidateQueries({ queryKey: ["store-products"] });
+    if (eventType === "catalog_changed" || eventType === "product_created" || eventType === "product_status_changed") {
+      void qc.invalidateQueries({ queryKey: ["store-categories"] });
+    }
+    if (mode === "customer" && (eventType === "order_status_changed" || eventType === "return_status_changed")) {
+      void qc.invalidateQueries({ queryKey: ["customer-orders"] });
+      void qc.invalidateQueries({ queryKey: ["customer-returns"] });
+    }
+  }
+}
+
 /**
  * Subscribe to backend SSE stream (`staff` authenticated or `public` storefront).
- * - Invalidates React Query caches & broadcasts `smartretail:live-event`.
- * - Falls back to polling every 15s while disconnected.
- * - Refetches on window focus / tab visibility restore.
+ * - Selectively invalidates only affected TanStack Query caches (debounced).
+ * - Falls back to gentle 60s polling only while disconnected.
  */
 export function useLiveEvents(mode: "staff" | "public" | "customer"): { isLive: boolean } {
   const qc = useQueryClient();
@@ -45,36 +101,24 @@ export function useLiveEvents(mode: "staff" | "public" | "customer"): { isLive: 
   useEffect(() => {
     let active = true;
     let pollTimer: number | null = null;
+    let debounceTimer: number | null = null;
     const controller = new AbortController();
 
     const triggerRefetch = (payload: LiveEventPayload) => {
-      if (mode === "staff") {
-        void qc.invalidateQueries({ queryKey: ["products"] });
-        void qc.invalidateQueries({ queryKey: ["product-catalog"] });
-        void qc.invalidateQueries({ queryKey: ["inventory"] });
-        void qc.invalidateQueries({ queryKey: ["dashboard"] });
-        void qc.invalidateQueries({ queryKey: ["notifications"] });
-        void qc.invalidateQueries({ queryKey: ["pos-daily"] });
-        void qc.invalidateQueries({ queryKey: ["sales-history"] });
-        void qc.invalidateQueries({ queryKey: ["orders"] });
-        void qc.invalidateQueries({ queryKey: ["returns"] });
-        void qc.invalidateQueries({ queryKey: ["analytics"] });
-      } else {
-        void qc.invalidateQueries({ queryKey: ["store-products"] });
-        void qc.invalidateQueries({ queryKey: ["store-categories"] });
-        void qc.invalidateQueries({ queryKey: ["cart"] });
-        if (mode === "customer") {
-          void qc.invalidateQueries({ queryKey: ["customer-orders"] });
-          void qc.invalidateQueries({ queryKey: ["customer-returns"] });
-        }
-      }
-      dispatchLiveEvent(payload);
+      if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        if (!active) return;
+        invalidateForEvent(qc, mode, payload.type);
+        dispatchLiveEvent(payload);
+      }, 400);
     };
 
     const startFallbackPoll = () => {
       if (pollTimer !== null) return;
       pollTimer = window.setInterval(() => {
-        if (active) triggerRefetch({ type: "poll_refresh" });
+        if (active && document.visibilityState === "visible") {
+          triggerRefetch({ type: "poll_refresh" });
+        }
       }, FALLBACK_POLL_MS);
     };
 
@@ -140,8 +184,7 @@ export function useLiveEvents(mode: "staff" | "public" | "customer"): { isLive: 
           if (!active) return;
           setIsLive(false);
           startFallbackPoll();
-          // Return retry delay (ms) instead of throwing to auto-reconnect.
-          return 4000;
+          return 10_000;
         },
       }).catch(() => {
         if (active) {
@@ -153,20 +196,11 @@ export function useLiveEvents(mode: "staff" | "public" | "customer"): { isLive: 
 
     connect();
 
-    const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === "visible") {
-        triggerRefetch({ type: "window_focus" });
-      }
-    };
-    window.addEventListener("focus", handleVisibilityOrFocus);
-    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
-
     return () => {
       active = false;
       stopFallbackPoll();
+      if (debounceTimer !== null) window.clearTimeout(debounceTimer);
       controller.abort();
-      window.removeEventListener("focus", handleVisibilityOrFocus);
-      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
     };
   }, [mode, qc]);
 

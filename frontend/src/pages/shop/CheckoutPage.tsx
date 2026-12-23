@@ -12,6 +12,7 @@ import {
   createAddress,
   createRazorpayPayment,
   fetchAddresses,
+  fetchCustomerProfile,
   verifyRazorpayPayment,
 } from "@/lib/shopApi";
 import type {
@@ -73,12 +74,31 @@ export function CheckoutPage() {
   const [pendingOrder, setPendingOrder] = useState<OrderDetail | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
+  const [savedPhone, setSavedPhone] = useState(user?.phone ?? "");
+
   const loadAddresses = useCallback(async () => {
     try {
-      const list = await fetchAddresses();
+      const [list, profile] = await Promise.all([
+        fetchAddresses(),
+        fetchCustomerProfile().catch(() => null),
+      ]);
       setAddresses(list);
-      const def = list.find((a) => a.is_default) ?? list[0] ?? null;
-      if (def) setSelectedAddressId((prev) => prev ?? def.id);
+      const preferred =
+        (profile?.default_address &&
+          list.find((a) => a.id === profile.default_address!.id)) ??
+        list.find((a) => a.is_default) ??
+        list[0] ??
+        null;
+      if (preferred) setSelectedAddressId((prev) => prev ?? preferred.id);
+      if (profile) {
+        const phoneToUse = profile.phone || preferred?.phone || "";
+        if (phoneToUse) setSavedPhone(phoneToUse);
+        setAddrForm((prev) => ({
+          ...prev,
+          name: prev.name || profile.name || "",
+          phone: prev.phone || phoneToUse,
+        }));
+      }
     } catch {
       // ignore
     }
@@ -134,7 +154,7 @@ export function CheckoutPage() {
         prefill: {
           name: user?.name ?? "",
           email: user?.email ?? "",
-          contact: user?.phone ?? "",
+          contact: savedPhone || user?.phone || "",
         },
         theme: { color: "#2f63ff" },
         handler: async (response: {

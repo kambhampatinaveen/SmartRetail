@@ -129,9 +129,9 @@ def process_image_to_square(data: bytes, content_type: str) -> bytes:
             if content_type == "image/png":
                 canvas.save(out, format="PNG", optimize=True)
             elif content_type == "image/webp":
-                canvas.save(out, format="WEBP", quality=88, method=6)
+                canvas.save(out, format="WEBP", quality=80, method=6)
             else:
-                canvas.save(out, format="JPEG", quality=88, optimize=True)
+                canvas.save(out, format="JPEG", quality=80, optimize=True)
             return out.getvalue()
     except HTTPException:
         raise

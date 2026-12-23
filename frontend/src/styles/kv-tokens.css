@@ -1,6 +1,6 @@
 /*
- * SmartRetail AI — Shared KV Design Tokens
- * Single source of truth for the Employee POS portal (adoptable by Manager later).
+ * Sai SmartRetail — Shared Design Tokens
+ * Single source of truth for Landing, Customer, Employee, and Manager portals.
  */
 
 :root {
@@ -110,6 +110,48 @@
 .kv-hairline-card {
   background-color: var(--kv-bg);
   border: 1px solid var(--kv-hairline);
+}
+
+.kv-card-interactive {
+  background-color: var(--kv-bg);
+  border: 1px solid var(--kv-hairline);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.kv-card-interactive:hover {
+  border-color: var(--kv-cobalt);
+  box-shadow: 0 4px 16px -6px rgba(47, 99, 255, 0.18);
+}
+
+.kv-input {
+  width: 100%;
+  border: 1px solid var(--kv-hairline);
+  background-color: var(--kv-bg);
+  color: var(--kv-ink);
+  font-family: var(--kv-font-body);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.kv-input:focus {
+  outline: none;
+  border-color: var(--kv-cobalt);
+  box-shadow: 0 0 0 2px rgba(47, 99, 255, 0.12);
+}
+
+.kv-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.kv-page-title {
+  font-family: var(--kv-font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.015em;
+  line-height: 0.98;
+  color: var(--kv-ink);
 }
 
 /* Motion: stepped glitch reveal for headings and totals */

@@ -140,6 +140,7 @@ export function ProductDetailPage() {
               <img
                 src={activeUrl}
                 alt={product.name}
+                decoding="async"
                 className="h-full w-full object-contain"
               />
             ) : (

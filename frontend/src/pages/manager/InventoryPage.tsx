@@ -8,22 +8,8 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Legend,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { toast } from "sonner";
 
-import { CHART_COLORS, ChartCard } from "@/components/shared/ChartCard";
 import { BarcodeLabelsDialog, type LabelItem } from "@/components/shared/BarcodeLabelsDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,7 +25,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLiveEventListener } from "@/hooks/useLiveEvents";
-import { fetchInventoryHealth, type InventoryHealthResponse } from "@/lib/analyticsApi";
 import { extractApiError } from "@/lib/api";
 import {
   addStock,
@@ -67,7 +52,6 @@ export function InventoryPage() {
   const [outOfStockCount, setOutOfStockCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [invHealth, setInvHealth] = useState<InventoryHealthResponse | null>(null);
 
   // Add stock dialog
   const [addTarget, setAddTarget] = useState<InventoryItem | null>(null);
@@ -91,20 +75,16 @@ export function InventoryPage() {
     setLoading(true);
     setError(null);
     try {
-      const [data, health] = await Promise.all([
-        fetchInventory({
-          search: search.trim() || undefined,
-          category_id: categoryFilter ? Number(categoryFilter) : undefined,
-          status: statusFilter,
-          page_size: 100,
-        }),
-        fetchInventoryHealth(false).catch(() => null),
-      ]);
+      const data = await fetchInventory({
+        search: search.trim() || undefined,
+        category_id: categoryFilter ? Number(categoryFilter) : undefined,
+        status: statusFilter,
+        page_size: 100,
+      });
       setItems(data.items);
       setTotalInInventory(data.total_in_inventory);
       setLowStockCount(data.low_stock_count);
       setOutOfStockCount(data.out_of_stock_count);
-      setInvHealth(health);
     } catch (err) {
       const msg = extractApiError(err, "Failed to load inventory.");
       setError(msg);
@@ -265,84 +245,6 @@ export function InventoryPage() {
             <div className="text-2xl font-bold">{outOfStockCount}</div>
           </CardContent>
         </Card>
-      </div>
-
-      {/* Inventory Charts */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <ChartCard
-          className="lg:col-span-8"
-          title="Closest to Minimum Limit (Top 15)"
-          loading={loading}
-          empty={!invHealth || invHealth.closest_to_limit.length === 0}
-          emptyText="No active products in inventory yet"
-          csvFilename="inventory-closest-limit"
-          csvRows={invHealth?.closest_to_limit as unknown as Array<Record<string, unknown>>}
-          pngFilename="inventory-closest-limit"
-        >
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={(invHealth?.closest_to_limit ?? []).slice(0, 12)}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="product_name" tick={{ fontSize: 10 }} interval={0} angle={-18} textAnchor="end" height={48} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="sellable_quantity" name="Current Stock" fill={CHART_COLORS.accent} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="min_stock" name="Min Limit" fill={CHART_COLORS.muted} radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </ChartCard>
-
-        <ChartCard
-          className="lg:col-span-4"
-          title="Status Distribution"
-          description="Click slice to filter table"
-          loading={loading}
-          empty={!invHealth || invHealth.total_active === 0}
-          emptyText="No active products yet"
-          pngFilename="inventory-status-distribution"
-        >
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={
-                    invHealth
-                      ? [
-                          { name: "In Stock", key: "all", value: invHealth.counts.in_stock, color: CHART_COLORS.success },
-                          { name: "Low Stock", key: "low_stock", value: invHealth.counts.low_stock, color: CHART_COLORS.warning },
-                          { name: "Out of Stock", key: "out_of_stock", value: invHealth.counts.out_of_stock, color: CHART_COLORS.danger },
-                          { name: "Past", key: "all", value: invHealth.counts.past, color: CHART_COLORS.muted },
-                        ].filter((d) => d.value > 0)
-                      : []
-                  }
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={45}
-                  outerRadius={74}
-                  onClick={(entry) => {
-                    const k = entry?.key as "all" | "low_stock" | "out_of_stock" | undefined;
-                    if (k) setStatusFilter(k);
-                  }}
-                  className="cursor-pointer"
-                >
-                  {invHealth &&
-                    [
-                      { value: invHealth.counts.in_stock, color: CHART_COLORS.success },
-                      { value: invHealth.counts.low_stock, color: CHART_COLORS.warning },
-                      { value: invHealth.counts.out_of_stock, color: CHART_COLORS.danger },
-                      { value: invHealth.counts.past, color: CHART_COLORS.muted },
-                    ]
-                      .filter((d) => d.value > 0)
-                      .map((entry, idx) => <Cell key={idx} fill={entry.color} />)}
-                </Pie>
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        </ChartCard>
       </div>
 
       {/* Filters */}

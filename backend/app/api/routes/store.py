@@ -63,9 +63,21 @@ def get_store_info(db: Session = Depends(get_db)) -> ShopPublicDetail:
     return ShopPublicDetail.model_validate(shop)
 
 
+_CAT_CACHE_LOCK = __import__("threading").Lock()
+_CAT_CACHE: dict[int, tuple[float, List[PublicCategoryResponse]]] = {}
+_CAT_CACHE_TTL = 60.0
+
+
 @router.get("/categories", response_model=List[PublicCategoryResponse])
 def list_store_categories(db: Session = Depends(get_db)) -> List[PublicCategoryResponse]:
+    import time as _t
+
     shop = get_default_shop(db)
+    now_mono = _t.monotonic()
+    with _CAT_CACHE_LOCK:
+        cached = _CAT_CACHE.get(shop.id)
+        if cached is not None and (now_mono - cached[0]) < _CAT_CACHE_TTL:
+            return cached[1]
     count_subq = (
         select(Product.category_id, func.count(Product.id).label("cnt"))
         .where(
@@ -83,7 +95,7 @@ def list_store_categories(db: Session = Depends(get_db)) -> List[PublicCategoryR
         .where(Category.shop_id == shop.id, Category.is_active.is_(True))
         .order_by(Category.name.asc())
     ).all()
-    return [
+    result = [
         PublicCategoryResponse(
             id=cat.id,
             name=cat.name,
@@ -93,6 +105,9 @@ def list_store_categories(db: Session = Depends(get_db)) -> List[PublicCategoryR
         )
         for cat, cnt in rows
     ]
+    with _CAT_CACHE_LOCK:
+        _CAT_CACHE[shop.id] = (now_mono, result)
+    return result
 
 
 @router.get("/products", response_model=PublicProductListResponse)

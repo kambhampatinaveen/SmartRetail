@@ -206,6 +206,7 @@ class Festival(TimestampMixin, Base):
     start_date: Mapped[date] = mapped_column(Date, index=True, nullable=False)
     end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     festival_date: Mapped[date] = mapped_column(Date, index=True, nullable=False)
+    last_year_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     prep_window_days: Mapped[int] = mapped_column(
         Integer, nullable=False, default=14, server_default="14"
     )

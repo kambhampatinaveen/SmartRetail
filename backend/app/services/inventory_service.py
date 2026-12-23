@@ -105,25 +105,24 @@ def list_active_inventory(
         Product.status == ProductStatus.ACTIVE,
         Product.is_demo.is_(False),
     ]
-    total_in_inventory = int(
-        db.scalar(select(func.count(Product.id)).where(*base_active)) or 0
-    )
-    low_stock_count = int(
-        db.scalar(
-            select(func.count(Product.id))
-            .outerjoin(Inventory, Inventory.product_id == Product.id)
-            .where(*base_active, sellable_expr > 0, sellable_expr <= Product.min_stock)
+    # Combine all 3 inventory status counts into 1 SQL round-trip
+    cnt_row = db.execute(
+        select(
+            func.count(Product.id).label("total_active"),
+            func.count(Product.id)
+            .filter(sellable_expr > 0, sellable_expr <= Product.min_stock)
+            .label("low_stock"),
+            func.count(Product.id)
+            .filter(sellable_expr <= 0)
+            .label("out_of_stock"),
         )
-        or 0
-    )
-    out_of_stock_count = int(
-        db.scalar(
-            select(func.count(Product.id))
-            .outerjoin(Inventory, Inventory.product_id == Product.id)
-            .where(*base_active, sellable_expr <= 0)
-        )
-        or 0
-    )
+        .select_from(Product)
+        .outerjoin(Inventory, Inventory.product_id == Product.id)
+        .where(*base_active)
+    ).one()
+    total_in_inventory = int(cnt_row.total_active or 0)
+    low_stock_count = int(cnt_row.low_stock or 0)
+    out_of_stock_count = int(cnt_row.out_of_stock or 0)
 
     filters = list(base_active)
     if search and search.strip():

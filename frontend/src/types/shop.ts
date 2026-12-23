@@ -110,6 +110,31 @@ export interface Address {
   is_default: boolean;
 }
 
+export interface CustomerProfile {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  age: number | null;
+  gender: string | null;
+  auth_provider: string;
+  default_address: Address | null;
+}
+
+export interface CustomerProfileUpdatePayload {
+  name: string;
+  phone?: string | null;
+  age?: number | null;
+  gender?: string | null;
+  address?: {
+    line1: string;
+    line2?: string | null;
+    city: string;
+    state: string;
+    pincode: string;
+  } | null;
+}
+
 export interface OrderItem {
   id: number;
   product_id: number;

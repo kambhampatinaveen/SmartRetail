@@ -13,7 +13,7 @@ import {
 } from "@/lib/managerApi";
 import type { NotificationItem } from "@/types/manager";
 
-const POLL_INTERVAL_MS = 30_000;
+const POLL_INTERVAL_MS = 120_000;
 
 function formatRelativeTime(iso: string): string {
   const date = new Date(iso);
@@ -60,15 +60,24 @@ export function NotificationBell() {
   useEffect(() => {
     void poll();
     const timer = window.setInterval(() => {
-      void poll();
+      if (document.visibilityState === "visible") void poll();
     }, POLL_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [poll]);
 
   useLiveEventListener(
-    useCallback(() => {
-      void poll();
-    }, [poll])
+    useCallback(
+      (ev) => {
+        if (
+          ev.type === "inventory_changed" ||
+          ev.type === "product_status_changed" ||
+          ev.type === "poll_refresh"
+        ) {
+          void poll();
+        }
+      },
+      [poll]
+    )
   );
 
   useEffect(() => {

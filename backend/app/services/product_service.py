@@ -241,23 +241,23 @@ def list_products_for_staff(
     page_size: int = 10,
 ) -> ProductListResponse:
     base_scope = [Product.shop_id == shop_id]
-    active_count = int(
-        db.scalar(
-            select(func.count(Product.id)).where(
-                *base_scope, Product.status == ProductStatus.ACTIVE
-            )
+    # Combine all 3 summary counts into 1 SQL round-trip
+    counts_row = db.execute(
+        select(
+            func.count(Product.id)
+            .filter(Product.status == ProductStatus.ACTIVE)
+            .label("active_count"),
+            func.count(Product.id)
+            .filter(Product.status == ProductStatus.PAST)
+            .label("past_count"),
+            select(func.count(CatalogProduct.id)).scalar_subquery().label("catalog_count"),
         )
-        or 0
-    )
-    past_count = int(
-        db.scalar(
-            select(func.count(Product.id)).where(
-                *base_scope, Product.status == ProductStatus.PAST
-            )
-        )
-        or 0
-    )
-    catalog_count = int(db.scalar(select(func.count(CatalogProduct.id))) or 0)
+        .select_from(Product)
+        .where(*base_scope)
+    ).one()
+    active_count = int(counts_row.active_count or 0)
+    past_count = int(counts_row.past_count or 0)
+    catalog_count = int(counts_row.catalog_count or 0)
 
     filters = list(base_scope)
     if search and search.strip():
